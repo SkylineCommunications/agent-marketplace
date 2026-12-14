@@ -9,9 +9,9 @@ Complete reference for scaffolding new DataMiner connector solutions with the of
 
 ## Pre-flight Checks
 
-1. **Refresh templates**: run `dotnet new update` to pick up the latest `Skyline.DataMiner.VisualStudioTemplates` release before scaffolding.
-2. **Verify template**: `dotnet new dataminer-connector-solution --help` should list current options. If it errors, install with `dotnet new install Skyline.DataMiner.VisualStudioTemplates`.
-3. **Post-scaffold build**: immediately run `dotnet build` on the new solution. A clean baseline build is mandatory before any XML or QAction work begins.
+1. **Refresh & verify template**: run `dotnet new list dataminer-connector-solution`. If `dataminer-connector-solution` is absent, install it from `nuget.org` with `dotnet new install Skyline.DataMiner.VisualStudioTemplates` (or refresh with `dotnet new update`) and re-verify with `dotnet new list dataminer-connector-solution`. If the template is still unavailable (e.g., offline environment or unreachable feed), **fail immediately and report the blocker** — never hand-scaffold a connector solution.
+2. **Check Initial XML & Stub Cleanliness**: inspect the generated `protocol.xml` and remove any explanatory, documentation, TODO, FIXME, debug, workaround, or design-note comments (preserve copyright comments and justified `SuppressValidator` wrappers only). Also normalize the scaffolded `QAction_2/QAction_2.cs` stub immediately so its `try` block has no leading/trailing blank lines (e.g. `try { // TODO: Implement. }`), preventing StyleCop `SA1505`/`SA1508` failures under `dotnet build --warnaserror`. Always pass `--provider-name "Skyline Communications"`.
+3. **Post-scaffold build & adding QActions**: immediately run `dotnet build` on the new solution without an unconditional helper regeneration (the template already includes its initial generated helper). When adding new `QAction_N/QAction_N.csproj` projects to a `.sln` that reference `QAction_1` or `QAction_Helper`, always pass `--include-references false` (`dotnet sln add --solution-folder QActions --include-references false QAction_N/QAction_N.csproj`) so `.NET 10+` SDKs do not error on already-grouped project references. A clean baseline build is mandatory before any XML or QAction work begins.
 
 ---
 
@@ -54,9 +54,9 @@ Complete reference for scaffolding new DataMiner connector solutions with the of
 
 ## OID Conventions
 
-- **VendorOid**: Skyline-assigned connector OID matching `1.3.6.1.4.1.8813.2.<number>`, without a trailing dot. The value is written directly to `<VendorOID>`. Defaults to `1.3.6.1.4.1.8813.2.XX` if not provided by user.
+- **VendorOid**: Skyline-assigned connector OID matching `1.3.6.1.4.1.8813.2.<number>`, **without a trailing dot** (a trailing dot fails `<VendorOID>` XSD validation — strip any trailing dot before passing it to the template). Do not substitute the device vendor's enterprise/`sysObjectID` OID. Defaults to `1.3.6.1.4.1.8813.2.XX` if not provided by user.
   - Example: `1.3.6.1.4.1.8813.2.1`
-- **DeviceOid**: Device-specific **suffix number only** (e.g. `1`, `42`, `2957`). Defaults to `XX` if not provided by user.
+- **DeviceOid**: Device-specific **integer suffix number only** (e.g. `1`, `42`, `2957` — never a full OID string; if the user provides a full OID, extract only the trailing integer). Defaults to `XX` if not provided by user.
   - Example: `VendorOid=1.3.6.1.4.1.8813.2.12345` + `DeviceOid=2957` → `<VendorOID>1.3.6.1.4.1.8813.2.12345</VendorOID>` and `<DeviceOID>2957</DeviceOID>`
 
 ## Integration ID Format
@@ -379,7 +379,7 @@ Add a test project for QAction unit testing:
 ```bash
 dotnet new mstest -n "QAction_Tests" -o QAction_Tests
 dotnet sln add --solution-folder Tests QAction_Tests/QAction_Tests.csproj
-dotnet add QAction_Tests/QAction_Tests.csproj package Skyline.DataMiner.Utils.UnitTestingFramework
+dotnet add QAction_Tests/QAction_Tests.csproj package Skyline.DataMiner.Utils.UnitTestingFramework.Protocol
 dotnet add QAction_Tests/QAction_Tests.csproj package FluentAssertions --version 7.2.0
 dotnet add QAction_Tests/QAction_Tests.csproj reference QAction_1/QAction_1.csproj
 ```

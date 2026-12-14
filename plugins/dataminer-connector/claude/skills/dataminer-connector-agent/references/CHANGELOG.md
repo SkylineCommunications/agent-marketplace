@@ -1,9 +1,19 @@
-# dataminer-connector — Archived Changelog (v1.1–v3.20)
+# dataminer-connector — Archived Changelog (v1.1–v4.0)
 
-Versions v3.21 and later are in `agents/dataminer-connector.agent.md`.
+Versions v4.1 and later are in `agents/dataminer-connector.agent.md`.
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 4.0 | 2026-12-01 | Consolidated the 10 subagents into single-owner `DataMiner Connector` backed by specialist skills, removing subagent handoffs while keeping all gates. |
+| 3.29 | 2026-11-30 | Scripted `.dmprotocol` packaging. |
+| 3.28 | 2026-11-30 | Added `row="true"` gate check. |
+| 3.27 | 2026-11-30 | Required `<Decimals>8</Decimals>` for date/datetime params. |
+| 3.26 | 2026-11-25 | Added SCRIPTED route (Script Builder). |
+| 3.25 | 2026-11-25 | Plans name every owner by exact agent ID. |
+| 3.24 | 2026-11-23 | Enforced task classification header (`### Classification: <TYPE>`) across all responses including investigation findings and reports. |
+| 3.23 | 2026-11-20 | Updated Phase 1 and Phase 3 to require task classification in the final response and plan (`### Classification: <TYPE>`), not only as an initial pre-tool line. |
+| 3.22 | 2026-11-16 | Added Phase 2 prior-change and regression-history gate requiring `<VersionHistory>` and git-history checks before altering shipped `<NamingFormat>`, column types, or polling behavior. |
+| 3.21 | 2026-10-27 | Enforced strict low-to-high `<Params>` ordering and HTTP `Request@pid` vs `Request@url` (`url="[param:...]"` forbidden) in Phase 4 Step 2 structural gate. |
 | 3.20 | 2026-10-23 | Added Phase 1 Session & Branch Naming Gate to detect auto-generated worktree placeholder branches and rename them semantically via rename_branch and rename_session before planning or editing code. |
 | 3.19 | 2026-10-23 | Added planning and delegation guidance for multi-file `QAction_1` (`precompile`) project structure, `ProjectReference`, and `dllImport` wiring. |
 | 3.18 | 2026-10-22 | Enforced official `QAction_Helper.cs` generation before QAction authoring when planned QActions consume `Parameter.*`, and prohibited manual `QAction_Helper.cs` synthesis. |

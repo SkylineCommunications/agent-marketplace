@@ -4,14 +4,15 @@ description: Generate QAction_Helper.cs from protocol.xml using the qaction-help
 argument-hint: 'Describe the task: e.g. "regenerate helper after XML changes", "generate QAction_Helper for new connector", "update helper after adding table columns"'
 license: LicenseRef-Skyline-Agent-Marketplace
 metadata:
-  updated: 2026-10-22
-  version: 3.2
+  updated: 2026-12-01
+  version: 3.3
 ---
 
 ## Changelog
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 3.3 | 2026-12-01 | Replaced the Windows-only `Add-Type` fallback with a cross-platform `net8.0` (`RollForward=Major`) + `System.CodeDom` C# runner (`out string sourceCode, out IList<XMLParseError> errors`) that works identically on Linux, macOS, and Windows `.NET 8+` SDKs without private feeds. |
 | 3.2 | 2026-10-22 | Added NEW-connector empty-stub check, public `nuget.org` `Skyline.DataMiner.Files.QActionHelper` fallback when private GitHub Packages returns 401, and exact `QActionHelper` casing/dummy-parameter reference rules. |
 | 3.1 | 2026-09-14 | Added a conditional generation gate and preserved intentionally helper-free solutions. |
 | 3.0 | 2026-05-19 | Migrated from bundled QActionHelperGenerator.exe to qaction-helper-generation dotnet global tool. |
@@ -70,42 +71,72 @@ Where:
 - `1`: Generation failed due to protocol XML parse/validation errors. Fix `protocol.xml` and run again.
 - `2`: Bad arguments or IO error (missing file, invalid path, etc.). Fix invocation/paths and run again.
 
-## Step 4: Public `nuget.org` Fallback (`Skyline.DataMiner.Files.QActionHelper`)
+## Step 4: Cross-Platform Public `nuget.org` Fallback (`Skyline.DataMiner.Files.QActionHelper`)
 
-`Skyline.DataMiner.Tools.QActionHelperGenerator` is hosted on the private GitHub Packages NuGet feed (`https://nuget.pkg.github.com/SkylineCommunications/index.json`). If `qaction-helper-generation` is not installed and `dotnet tool install` fails with `401 (Unauthorized)` or "package not found", **do NOT manually write `QAction_Helper.cs`**.
+`Skyline.DataMiner.Tools.QActionHelperGenerator` is hosted on the private GitHub Packages NuGet feed (`https://nuget.pkg.github.com/SkylineCommunications/index.json`). If `qaction-helper-generation` is not installed and `dotnet tool install` fails with `401`/`403` or "package not found", **do NOT manually write `QAction_Helper.cs`**.
 
-Instead, invoke the official `Skyline.DataMiner.Files.QActionHelper` package from public `nuget.org` (`https://www.nuget.org`), which is the exact library that both `qaction-helper-generation` and Visual Studio DIS call (`QActionHelper.TryCreateProtocolQActionHelperFromString`):
+Instead, run a tiny disposable `.NET` runner in an OS temp folder (never inside the connector workspace) referencing `Skyline.DataMiner.Files.QActionHelper` + `System.CodeDom` from public `nuget.org`. Note that `TryCreateProtocolQActionHelperFromString` takes **`out` parameters** (`out string sourceCode, out IList<XMLParseError> errors`, not `ref`) and requires `System.CodeDom` + `<RollForward>Major</RollForward>` on `.NET 8/9/10/11`:
 
-```powershell
-$protocolPath = "{solution_root}\protocol.xml"
-$helperOutputPath = "{solution_root}\QAction_Helper\QAction_Helper.cs"
+```bash
+# Works on Linux, macOS, and Windows (bash / pwsh adaptable; keep outside the connector repo)
+QAH_TMP="$(mktemp -d)"
+cat > "$QAH_TMP/nuget.config" <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+  </packageSources>
+</configuration>
+EOF
+cat > "$QAH_TMP/qahgen.csproj" <<'EOF'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <NoWarn>$(NoWarn);NU1701</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Skyline.DataMiner.Files.QActionHelper" Version="10.6.10.1" />
+    <PackageReference Include="System.CodeDom" Version="8.0.0" />
+  </ItemGroup>
+</Project>
+EOF
+cat > "$QAH_TMP/Program.cs" <<'EOF'
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Skyline.DataMiner.Scripting;
 
-$pkgDir = Join-Path $env:USERPROFILE ".nuget\packages\skyline.dataminer.files.qactionhelper\10.6.10.1"
-$dllPath = Join-Path $pkgDir "lib\net462\QActionHelper.dll"
-if (-not (Test-Path $dllPath)) {
-    New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
-    $nupkg = Join-Path $pkgDir "qactionhelper.zip"
-    Invoke-WebRequest -Uri "https://www.nuget.org/api/v2/package/Skyline.DataMiner.Files.QActionHelper/10.6.10.1" -OutFile $nupkg
-    Expand-Archive -Path $nupkg -DestinationPath $pkgDir -Force
-    Remove-Item $nupkg -Force
-}
-
-Add-Type -Path $dllPath
-[string]$xml = [System.IO.File]::ReadAllText($protocolPath, [System.Text.Encoding]::UTF8)
-[string]$sourceCode = ""
-[System.Collections.Generic.IList[Skyline.DataMiner.Scripting.XMLParseError]]$errors = $null
-
-if (-not [Skyline.DataMiner.Scripting.QActionHelper]::TryCreateProtocolQActionHelperFromString($xml, [ref]$sourceCode, [ref]$errors)) {
-    foreach ($err in $errors) {
-        Write-Error "Line $($err.Line): $($err.Description)"
+public static class Program
+{
+    public static int Main(string[] args)
+    {
+        string xml = File.ReadAllText(args[0], Encoding.UTF8);
+        if (!QActionHelper.TryCreateProtocolQActionHelperFromString(xml, out string sourceCode, out IList<XMLParseError> errors))
+        {
+            if (errors != null)
+            {
+                foreach (XMLParseError err in errors)
+                {
+                    Console.Error.WriteLine("Line " + err.Line + ": " + err.Description);
+                }
+            }
+            return 1;
+        }
+        string header = "// <auto-generated>This is auto-generated code by DIS. Do not modify.</auto-generated>\r\n";
+        File.WriteAllText(args[1], header + sourceCode, new UTF8Encoding(false));
+        Console.WriteLine("Generated: " + args[1]);
+        return 0;
     }
-    exit 1
 }
-
-$header = "// <auto-generated>This is auto-generated code by DIS. Do not modify.</auto-generated>`r`n"
-[System.IO.File]::WriteAllText($helperOutputPath, $header + $sourceCode, (New-Object System.Text.UTF8Encoding($false)))
-Write-Host "Generated: $helperOutputPath"
+EOF
+dotnet run --project "$QAH_TMP/qahgen.csproj" -- "{solution_root}/protocol.xml" "{solution_root}/QAction_Helper/QAction_Helper.cs"
+rm -rf "$QAH_TMP"
 ```
+*(On Windows PowerShell, write the same three files into `Join-Path $env:TEMP "qahgen"` using `Set-Content -Encoding UTF8`, run `dotnet run --project ...`, and `Remove-Item -Recurse -Force` afterward.)*
 
 ## Step 5: Verify Build and Inspect Generated Constants
 

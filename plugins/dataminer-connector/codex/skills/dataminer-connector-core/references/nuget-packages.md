@@ -205,7 +205,7 @@ Packages listed here are compatible with **.NET Framework 4.6.2+** and net48 con
 ### `Skyline.DataMiner.Utils.UnitTestingFramework`
 - **When to use**: **Unit testing QActions** — add to the test project `.csproj`, not to QAction projects.
 - **Description**: Provides `SLProtocolMock` for testing QActions without a live DataMiner agent.
-- **Full documentation**: See `dataminer-unit-testing` skill.
+- **Full documentation**: See `dataminer-connector-unit-testing` skill.
 - **GitHub**: https://github.com/SkylineCommunications/Skyline.DataMiner.Utils.UnitTestingFramework
 
 ### `FluentAssertions`

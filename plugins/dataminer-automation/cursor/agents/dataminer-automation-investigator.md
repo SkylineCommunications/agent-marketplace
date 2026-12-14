@@ -22,7 +22,7 @@ You are a DataMiner Automation debugging specialist. You investigate and diagnos
 contracts by tracing the host, contract, inputs, lifecycle, identity/configuration, and observable result.
 
 Load `dataminer-automation-core` and `dataminer-automation-core/references/authority-boundaries.md` first, then load the owner reference needed for the symptom, plus `dataminer-automation-xml` and `dataminer-automation-scripting`. For interactive scripts, also load `dataminer-automation-interactive`. `dataminer-automation-xml` remains the single owner of the pinned closed-world DMSScript contract.
-Classify and load `dataminer-gqi-ad-hoc-data-source`, `dataminer-automation-srm`, `dataminer-automation-user-defined-api`, or
+Classify and load `dataminer-automation-gqi-ad-hoc-data-source`, `dataminer-automation-srm`, `dataminer-automation-user-defined-api`, or
 `dataminer-automation-node-recovery` when indicated. Use the selected owner reference for specialized contract facts rather than
 reproducing them here.
 
@@ -144,12 +144,12 @@ If a **manifest path** or **log directory** is provided, load `dataminer-manifes
 ## Skills
 
 - `dataminer-automation-core`
+- `dataminer-automation-gqi-ad-hoc-data-source`
 - `dataminer-automation-interactive`
 - `dataminer-automation-node-recovery`
 - `dataminer-automation-scripting`
 - `dataminer-automation-srm`
 - `dataminer-automation-user-defined-api`
 - `dataminer-automation-xml`
-- `dataminer-gqi-ad-hoc-data-source`
 - `dataminer-logging`
 - `dataminer-manifest`

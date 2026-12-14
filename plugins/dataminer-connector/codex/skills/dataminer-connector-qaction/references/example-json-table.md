@@ -380,10 +380,77 @@ namespace Skyline.Protocol.Helpers
 
 ---
 
+## Pattern 6: Handle Table Write Column Action (`row="true"`)
+
+When an operator or automation writes to a table column (e.g., clicking a row button, toggling a state, or editing a cell in an HTTP, serial, virtual, or SNMP table), register the `<QAction>` with `triggers="<writeColumnPid>"` and **`row="true"`** ([`Protocol.QActions.QAction-row`](https://docs.dataminer.services/develop/schemadoc/Protocol/Protocol.QActions.QAction-row.html)). Without `row="true"`, `protocol.RowKey()` is empty at runtime.
+
+### `protocol.xml` Registration
+
+```xml
+<QAction id="1053" name="Handle Device Status Write" encoding="csharp" triggers="1053" row="true" dllImport="[ProtocolName].[ProtocolVersion].QAction.1.dll" />
+```
+
+### `QAction_1053/QAction_1053.cs`
+
+```csharp
+using System;
+using System.Globalization;
+
+using Skyline.DataMiner.Scripting;
+
+/// <summary>
+/// DataMiner QAction Class: Handle Device Status Write.
+/// </summary>
+public static class QAction
+{
+    /// <summary>
+    /// The QAction entry point.
+    /// </summary>
+    /// <param name="protocol">Link with SLProtocol process.</param>
+    public static void Run(SLProtocolExt protocol)
+    {
+        try
+        {
+            string rowKey = protocol.RowKey();
+            if (string.IsNullOrEmpty(rowKey))
+            {
+                protocol.Log($"QA{protocol.QActionID}|Run|RowKey is empty — ensure row=\"true\" is set on the QAction.", LogType.Error, LogLevel.NoLogging);
+                return;
+            }
+
+            // The trigger is the write column, so read the written value through the trigger PID.
+            double requestedStatus = Convert.ToDouble(
+                protocol.GetParameter(protocol.GetTriggerParameter()),
+                CultureInfo.InvariantCulture);
+
+            // Update the corresponding read column cell for rowKey (or stage a request parameter + CheckTrigger):
+            protocol.FillArrayWithColumn(
+                Parameter.Devices.tablePid,
+                Parameter.Devices.Pid.devicesstatus,
+                new object[] { rowKey },
+                new object[] { requestedStatus });
+        }
+        catch (Exception ex)
+        {
+            protocol.Log($"QA{protocol.QActionID}|{protocol.GetTriggerParameter()}|Run|Exception thrown:{Environment.NewLine}{ex}", LogType.Error, LogLevel.NoLogging);
+        }
+    }
+}
+```
+
+> **CRITICAL Deadlock Rule (`Protocol.QActions.QAction-row`)**:
+> A table **read column** parameter can also be used as a trigger on a `<QAction>` with `row="true"` (DataMiner 9.5.1+). However, if you fill tables via QActions and trigger a `row="true"` QAction on a **read column**, the triggered QAction **MUST NEVER** attempt to edit that **same table** (`FillArray`, `FillArrayWithColumn`, `SetRow`, `DeleteRow`, etc.). Because the table is locked during the fill, attempting to edit the same table causes a **deadlock**.
+
+---
+
 ## Anti-Patterns: Never Do These
 
 | ❌ Wrong | ✅ Correct | Reason |
 |----------|-----------|--------|
+| `protocol.RowKey()` / `protocol.NewRow()` / `protocol.OldRow()` in a QAction without `row="true"` in `protocol.xml` | `<QAction ... triggers="1053" row="true" />` | Without `row="true"`, `protocol.RowKey()` is empty at runtime |
+| `protocol.RowIndex()` in a `row="true"` QAction | `protocol.RowKey()` | `SLProtocol.RowIndex` remarks state it should not be used; use `protocol.RowKey()` instead |
+| `<QAction triggers="<readColPid>" row="true">` editing the same QAction-filled table | Compute derived columns before `FillArray` in the filling QAction, or trigger on the write column | Table is locked during QAction table fill; editing the same table from a read-column `row="true"` trigger causes a **deadlock** |
+| `<QAction triggers="101" row="true">` on an HTTP response, `afterStartup`, or `_ContextMenu` param | `<QAction triggers="101">` (omit `row="true"`) | Standalone parameters (including `<TableName>_ContextMenu` write params) are not table rows |
 | `protocol.GetParameter(1003)` (hardcoded ID) | `protocol.GetParameter(Parameter.devicesstatus_1003)` (or `Parameter.devicesstatus`) | Magic numbers trigger validator warning 3.6.2 |
 | `protocol.GetParameter()` in a loop | `protocol.GetParameters(ids[])` once | Each call is IPC; loops cause RTEs |
 | `protocol.SetParameter()` in a loop | `protocol.SetParameters(ids[], values[])` once | Same IPC cost problem |

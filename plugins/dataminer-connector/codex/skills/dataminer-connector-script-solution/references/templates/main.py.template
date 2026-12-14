@@ -1,0 +1,212 @@
+import argparse
+import json
+import logging
+import math
+import os
+import sys
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+
+# Adapt every UPPER_CASE constant to the approved API contract and Param names.
+LOGGER = logging.getLogger("connector_script")
+
+API_BASE_URL = "https://api.example.com"
+EDGE_NODE_URL = "http://localhost:5016/api/data"
+USER_AGENT = "DataMiner-Example-ScriptedConnector/1.0"
+API_TIMEOUT_SECONDS = 10
+PUSH_TIMEOUT_SECONDS = 30
+
+ITEMS_TABLE = "Items"
+
+# Sentinels for missing/invalid values; protocol.xml maps them to "N/A" via <Exception>.
+NOT_AVAILABLE = -1
+NOT_AVAILABLE_SIGNED = -2147483648
+NOT_AVAILABLE_TEXT = "N/A"
+
+# Param/column names that can legitimately be negative (use NOT_AVAILABLE_SIGNED).
+SIGNED_FIELDS = {"Value"}
+
+# Param Name -> source field, for scalar values.
+STRING_FIELDS = {"Name": "name"}
+NUMERIC_FIELDS = {"Value": "value"}
+
+# Table column names (= column Param Names), in protocol column order after "id".
+ITEM_TEXT_FIELDS = ["label"]
+ITEM_NUMERIC_FIELDS = ["amount"]
+
+
+def build_parser():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--item-id", required=True)
+    return parser
+
+
+def parse_input(arguments=None):
+    return build_parser().parse_args(arguments)
+
+
+def get_json(url, params=None):
+    if params:
+        url = f"{url}?{urllib.parse.urlencode(params)}"
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+    )
+    LOGGER.info("GET %s", url)
+    with urllib.request.urlopen(request, timeout=API_TIMEOUT_SECONDS) as response:
+        LOGGER.info("API answered HTTP %s", response.status)
+        if response.status != 200:
+            raise RuntimeError(f"API returned HTTP {response.status}")
+        return json.loads(response.read().decode("utf-8"))
+
+
+def collect(input_data):
+    return get_json(f"{API_BASE_URL}/status", {"id": input_data.item_id})
+
+
+def collect_items(input_data):
+    return get_json(f"{API_BASE_URL}/items", {"id": input_data.item_id})
+
+
+def to_number(field, value):
+    if isinstance(value, bool):
+        raise ValueError(f"Field '{field}' is not numeric: {value!r}")
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"Field '{field}' is not numeric: {value!r}")
+    if not math.isfinite(number):
+        raise ValueError(f"Field '{field}' is not finite: {value!r}")
+    return number
+
+
+def sentinel_for(name):
+    return NOT_AVAILABLE_SIGNED if name in SIGNED_FIELDS else NOT_AVAILABLE
+
+
+def safe_number(name, value, context=""):
+    """Convert to a number; missing or invalid values become the N/A sentinel (never raise)."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return sentinel_for(name)
+    try:
+        return to_number(name, value)
+    except ValueError:
+        LOGGER.warning("%sfield '%s' is not numeric (%r); sending N/A", context, name, value)
+        return sentinel_for(name)
+
+
+def text_field(source, field):
+    """Strict text: only for structural keys such as the row id."""
+    value = source.get(field)
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        value = str(value)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"Missing text field '{field}': {source!r}")
+    return value.strip()
+
+
+def safe_text(source, field):
+    value = source.get(field)
+    if value is None or isinstance(value, (bool, dict, list)) or not str(value).strip():
+        return NOT_AVAILABLE_TEXT
+    return str(value).strip()
+
+
+def safe_utc_text(name, epoch_seconds):
+    try:
+        seconds = to_number(name, epoch_seconds)
+        return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (ValueError, OverflowError, OSError):
+        LOGGER.warning("'%s' is not a valid epoch time (%r); sending N/A", name, epoch_seconds)
+        return NOT_AVAILABLE_TEXT
+
+
+def transform(raw):
+    if not isinstance(raw, dict):
+        raise ValueError("Unexpected API response: expected an object")
+    data = {}
+    for name, field in STRING_FIELDS.items():
+        data[name] = safe_text(raw, field)
+    for name, field in NUMERIC_FIELDS.items():
+        data[name] = safe_number(name, raw.get(field))
+    return data
+
+
+def transform_items(raw):
+    if not isinstance(raw, list):
+        raise ValueError("Unexpected items response: expected a list")
+    rows = []
+    seen = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            raise ValueError(f"Unexpected item: {item!r}")
+        row_id = text_field(item, "id")
+        if row_id in seen:
+            LOGGER.warning("Skipping duplicate item '%s'", row_id)
+            continue
+        seen.add(row_id)
+        row = {"id": row_id}
+        for field in ITEM_TEXT_FIELDS:
+            row[field] = safe_text(item, field)
+        for field in ITEM_NUMERIC_FIELDS:
+            row[field] = safe_number(field, item.get(field), f"Item '{row_id}': ")
+        rows.append(row)
+    return rows
+
+
+def get_data(input_data):
+    data = transform(collect(input_data))
+    items = transform_items(collect_items(input_data))
+    if items:
+        data[ITEMS_TABLE] = items
+    else:
+        LOGGER.warning("API returned no items; the table is left unchanged")
+    return data
+
+
+def push_data_to_edge_node(data):
+    run_secret = os.getenv("EDGE_RUN_SECRET")
+    if not run_secret:
+        raise ValueError("Required environment variable 'EDGE_RUN_SECRET' is missing")
+
+    request = urllib.request.Request(
+        EDGE_NODE_URL,
+        data=json.dumps(data, allow_nan=False).encode("utf-8"),
+        headers={"Content-Type": "application/json", "runSecret": run_secret},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=PUSH_TIMEOUT_SECONDS) as response:
+        LOGGER.info("Edge Node answered HTTP %s", response.status)
+        if not 200 <= response.status < 300:
+            raise RuntimeError(f"Edge Node returned HTTP {response.status}")
+
+
+def summarize(data):
+    scalars = {k: v for k, v in data.items() if not isinstance(v, list)}
+    tables = {k: len(v) for k, v in data.items() if isinstance(v, list)}
+    return json.dumps(scalars, sort_keys=True), tables
+
+
+def main():
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stdout,
+        format="%(asctime)s %(levelname)s %(message)s",
+    )
+    started = time.monotonic()
+    try:
+        input_data = parse_input()
+        data = get_data(input_data)
+        scalars, tables = summarize(data)
+        LOGGER.info("Collected values: %s; table rows: %s", scalars, tables)
+        push_data_to_edge_node(data)
+    except Exception:
+        LOGGER.exception("Run failed after %.1fs", time.monotonic() - started)
+        raise
+    LOGGER.info("Run finished in %.1fs", time.monotonic() - started)
+
+
+if __name__ == "__main__":
+    main()

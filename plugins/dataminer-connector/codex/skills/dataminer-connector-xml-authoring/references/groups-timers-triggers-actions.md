@@ -252,3 +252,18 @@ poll groups already scheduled by timers.
 >   <Type>execute</Type>
 > </Action>
 > ```
+
+### Native WMI Polling
+
+For a recurring [native WMI query](https://docs.dataminer.services/develop/devguide/Connector/Actions/ActionWmi.html):
+
+- Set `<On>protocol</On>` and use `wmi` as the action type. `Type@script` is the WMI class;
+  `Type@arguments` lists the fields in result order, separated by semicolons. Use `server:pollingip`
+  in `Type@options` when targeting the element's configured host.
+- Put each query action in a `poll action` group's `<Content><Action>` and include that group in
+  the polling timer's `<Content><Group>`. Before handoff, trace the timer-to-group-to-action path
+  at the required cadence for every class, including queries that only supply inputs to calculations.
+  An unreferenced action does not poll.
+- For multiple rows, set `table:true` in `Type@options` and make `Type@returnValue` a single PID
+  targeting an existing array parameter (`<ArrayOptions>`), not a scalar buffer, even if a QAction
+  processes the result. For scalar results, list one scalar PID per field in the same order.

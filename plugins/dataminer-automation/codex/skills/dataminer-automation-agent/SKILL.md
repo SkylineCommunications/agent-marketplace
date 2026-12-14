@@ -28,7 +28,7 @@ metadata:
 - IAS Toolkit: https://docs.dataminer.services/develop/devguide/Automation/Howto/Getting_Started_with_the_IAS_Toolkit.html
 
 Load `dataminer-automation-core` first for shared concepts and constraints. For specialized work, load exactly the
-feature skill selected by the contract matrix: `dataminer-gqi-ad-hoc-data-source`,
+feature skill selected by the contract matrix: `dataminer-automation-gqi-ad-hoc-data-source`,
 `dataminer-automation-srm`, `dataminer-automation-user-defined-api`, or `dataminer-automation-node-recovery`. Load `dataminer-sdk`
 whenever the plan touches project setup, build, packaging, publish, or official Skyline tool selection. Load
 `dataminer-nugets` whenever the plan touches NuGet package selection or package-specific API usage. Load
@@ -149,7 +149,7 @@ For DataMiner 10.5.9/10.6.0 or later, record the UX-based XML choice: `Never` fo
 | Interactive UI (IAS Toolkit, widgets, dialogs) | `dataminer-automation-interactive` |
 | Skyline NuGet package selection and package APIs | `dataminer-nugets` |
 | Unit tests with an `IEngine` mock | `dataminer-automation-unit-testing` |
-| GQI compiled ad hoc data source | `dataminer-gqi-ad-hoc-data-source` |
+| GQI compiled ad hoc data source | `dataminer-automation-gqi-ad-hoc-data-source` |
 | SRM roles, orchestration, profile/lifecycle callbacks | `dataminer-automation-srm` |
 | User-Defined API authoring and endpoint contracts | `dataminer-automation-user-defined-api` |
 | Node Recovery local/global state-change callbacks | `dataminer-automation-node-recovery` |

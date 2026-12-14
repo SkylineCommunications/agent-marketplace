@@ -4,8 +4,8 @@ description: Foundation skill for all DataMiner connector tasks. Explains what D
 argument-hint: 'Describe the task or question: e.g. "implement HTTP polling", "write a QAction", "create a new connector", "understand parameter change events"'
 license: LicenseRef-Skyline-Agent-Marketplace
 metadata:
-  updated: 2026-10-27
-  version: 4.13
+  updated: 2026-12-01
+  version: 4.17
 ---
 
 > **Skill reference notice:** This skill refers to additional skills that are not included in this distribution: `dataminer-dataapi`. If the task needs one, report the missing prerequisite and obtain it or explicitly narrow the task; do not claim the unsupported route is complete.
@@ -15,6 +15,10 @@ metadata:
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 4.17 | 2026-12-01 | Updated `references/connector-review-prompt.md` for single-agent `dataminer-connector` review invocation. |
+| 4.16 | 2026-11-30 | Documented `<QAction row="true">` row context (`RowKey()`, `NewRow()`, `OldRow()`, deprecated `RowIndex()`), valid trigger targets including multithreaded timer `qactionBefore`/`qactionAfter`, and the read-column same-table deadlock rule in `references/logic-qactions.md`; added matching checks to `references/connector-review-prompt.md`. |
+| 4.15 | 2026-11-20 | Added review checklist check for `<Decimals>8</Decimals>` in both `<Interprete>` and `<Display>` on `options="date"` and `options="datetime"` parameters. |
+| 4.14 | 2026-11-16 | Documented `SLElement` `<NamingFormat>` runtime evaluation (unconditional literal separators, cross-table foreign-key resolution, read-only `type="displaykey"` ownership vs QAction-formatted `type="retrieved"` columns, and all-or-nothing composite FK population) in `references/logic-parameters.md`. |
 | 4.13 | 2026-10-27 | Clarified low-to-high `<Params>` ordering (forbidding page/feature interleaving of higher-ID tables before lower-ID standalone scalars), removed fixed standalone/table parameter ID range mandates, and clarified HTTP `Request@url` vs `Request@pid` across core references. |
 | 4.12 | 2026-10-26 | Updated `protocol.xml` authoring routing to include `dataminer-connector-xml-authoring` and `dataminer-connector-validator-prevention`, and strengthened read/write parameter pair `<Name>`, `<Description>`, and `<Positions>` identity rules. |
 | 4.11 | 2026-10-23 | Documented multi-file folder/namespace project structure for `QAction_1` (`precompile`) and aligned HTTP QAction IDs and review checklist rules. |
@@ -30,7 +34,7 @@ metadata:
 | 4.1 | 2026-09-17 | Added the SecureCoding runtime package and aligned canonical JSON parsing with SLC_SC0004/SLC_SC0005 guidance. |
 | 4.0 | 2026-09-17 | Corrected the canonical HTTP/SNMP examples to the current namespace and root marker, removed unnecessary non-alarmable Alarm blocks, and added schema-validated complete example files. |
 | 3.9 | 2026-09-17 | Added explicit first-release profile selection, external checklist/evidence context, row-level developer feedback, snippets, and separate release-readiness reporting to the reusable connector review prompt; replaced removed connector guide URLs and removed an invalid sibling-repository review-prompt link. |
-| 3.8 | 2026-06-17 | Routing: added `dataminer-dmprotocol-packaging` (create a `.dmprotocol` from a classic connector solution) and `dataminer-dataapi` (push data into a name-addressable dynamic element via the local DataAPI HTTP feature, with the fixed-PID caveat). |
+| 3.8 | 2026-06-17 | Routing: added `dataminer-connector-dmprotocol-packaging` (create a `.dmprotocol` from a classic connector solution) and `dataminer-dataapi` (push data into a name-addressable dynamic element via the local DataAPI HTTP feature, with the fixed-PID caveat). |
 | 3.6 | 2026-06-11 | Added a routing shortcut for Automation-script + QAOps tasks (no protocol.xml authoring): go straight to `dataminer-idms` + `dataminer-qaops`; the connector logic references are not needed. |
 | 3.5 | 2026-06-10 | Added QAOps routing for running `.dmtest` packages and authoring real DataMiner integration tests. |
 | 3.4 | 2026-05-14 | Added `dataminer-dis` routing for code-relevant Visual Studio workflows. |
@@ -180,12 +184,12 @@ Use this table to decide which skill(s) to load for a task.
 | Write or modify C# QAction code | `dataminer-connector-qaction` |
 | HTTP/HTTPS communication implementation | `dataminer-connector-http-communication` |
 | Run the validator, interpret results, fix validator errors | `dataminer-connector-validation` |
-| Write unit tests for QActions | `dataminer-unit-testing` |
+| Write unit tests for QActions | `dataminer-connector-unit-testing` |
 | Run DataMiner integration/regression test packages on QAOps DaaS targets | `dataminer-qaops` + `dataminer-qaops-test-runs` |
 | Test Automation script, element, or solution behavior on a real DataMiner (QAOps) | `dataminer-qaops` + `dataminer-qaops-integration-testing` + `dataminer-sdk` |
 | Author an Automation script + QAOps verification, with **no** `protocol.xml` authoring | `dataminer-idms` + `dataminer-qaops` (then `dataminer-qaops-integration-testing`/`-test-runs`); skip this skill's logic/example references — they are connector-only |
 | Generate or refresh `QAction_Helper.cs` when requested or when consumed generated members changed | `dataminer-connector-qaction-helper` |
-| Create a `.dmprotocol` package from a classic (non-SDK) connector solution | `dataminer-dmprotocol-packaging` |
+| Create a `.dmprotocol` package from a classic (non-SDK) connector solution | `dataminer-connector-dmprotocol-packaging` |
 | Push data into a name-addressable **dynamic** element via the DataAPI HTTP feature (no fixed PIDs / no protocol.xml) | `dataminer-dataapi` (and `dataminer-idms` for the normal fixed-PID path) |
 | Write connector help/documentation pages | `dataminer-connector-help` |
 | Review a connector against XML schema, runtime logic, QAction, and validator expectations | `dataminer-connector-protocol-xml` + relevant `logic-*` files + `dataminer-connector-qaction` + `dataminer-connector-validation` |
@@ -221,7 +225,7 @@ Load these on demand — only when relevant to the task.
 | `example-http-connector.md` | Complete canonical HTTP REST connector: session, status/body parameters, timer-driven poll group, after-startup initialization, and QAction trigger | Any HTTP connector authoring task — follow this pattern exactly |
 | `connector-review-prompt.md` | Post-generation review checklist covering naming, IDs, XML structure, alarming, C# patterns, communication | After completing any connector task — run this review before delivery |
 | `logic-execution-flow.md` | SLDataMiner/SLProtocol/SLScripting architecture, threading model, group queue, startup sequence, IPC | Understanding runtime behavior or debugging timing issues |
-| `logic-parameters.md` | Parameter types, change event order, uninitialized values, read/write pairs, dummy params, saved params | Parameter design or parameter-triggered logic |
+| `logic-parameters.md` | Parameter types, change event order, uninitialized values, read/write pairs, saved params, table `<NamingFormat>` / `displaykey` / foreign-key runtime behavior | Parameter design, table display keys, foreign keys, or parameter-triggered logic |
 | `logic-groups-timers.md` | Group types, timer behavior, poll-type wait, race conditions, queue overflow prevention | Polling/scheduling design |
 | `logic-triggers-actions.md` | Trigger activation sources/timing, all action types, trigger chains, conditional execution patterns | Event-driven logic, writing triggers/actions |
 | `logic-qactions.md` | QAction fundamentals, entry points, inputParameters, blocking behavior, row triggers, compilation, DLL import | Writing or reviewing C# QActions |

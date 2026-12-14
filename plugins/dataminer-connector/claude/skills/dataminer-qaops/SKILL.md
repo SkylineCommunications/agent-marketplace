@@ -65,7 +65,7 @@ Known failure mode this prevents (verified in a real session): the agent stated 
 | Test Automation script / element / service behavior on a real DataMiner | `dataminer-qaops` + `dataminer-qaops-integration-testing`, then `dataminer-qaops-test-runs` |
 | Create or update a DataMiner Test Package project | `dataminer-qaops-integration-testing` + `dataminer-sdk` |
 | Write the IDms code that the script or test uses to manipulate DataMiner | `dataminer-idms` |
-| Write SLProtocolMock-only QAction unit tests | `dataminer-unit-testing` |
+| Write SLProtocolMock-only QAction unit tests | `dataminer-connector-unit-testing` |
 | Build or scaffold with official Skyline templates/tools | `dataminer-sdk` |
 | Open a QAOps Low-Code App in a browser to look at it or screenshot it (not a test run) | `dataminer-browser-automation` |
 | Create/update a QAOps **configuration**, register a self-hosted DataMiner agent or cluster, manage global categories | `dataminer-qaops-ui-automation` + `dataminer-qaops-ui-configurations` |

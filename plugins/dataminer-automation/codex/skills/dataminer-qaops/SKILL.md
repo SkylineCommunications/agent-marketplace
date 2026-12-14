@@ -8,12 +8,12 @@ metadata:
   version: 1.17
 ---
 
-> **Skill reference notice:** This skill refers to additional skills that are not included in this distribution: `dataminer-browser-automation`, `dataminer-qaops-ui-automation`, `dataminer-qaops-ui-configurations`, `dataminer-qaops-ui-test-suites`, `dataminer-unit-testing`, `github-actions-core`. If the task needs one, report the missing prerequisite and obtain it or explicitly narrow the task; do not claim the unsupported route is complete.
+> **Skill reference notice:** This skill refers to additional skills that are not included in this distribution: `dataminer-browser-automation`, `dataminer-connector-unit-testing`, `dataminer-qaops-ui-automation`, `dataminer-qaops-ui-configurations`, `dataminer-qaops-ui-test-suites`, `github-actions-core`. If the task needs one, report the missing prerequisite and obtain it or explicitly narrow the task; do not claim the unsupported route is complete.
 > - `dataminer-browser-automation`: Optional authenticated UI operations, not required for CLI test execution.
+> - `dataminer-connector-unit-testing`: Contrast with connector unit tests; this skill executes real-system tests.
 > - `dataminer-qaops-ui-automation`: Optional QAOps administration UI workflow; acquire separately when requested.
 > - `dataminer-qaops-ui-configurations`: Optional environment administration workflow, not required to run tests on an existing configuration.
 > - `dataminer-qaops-ui-test-suites`: Optional UI suite administration workflow, not required for CLI package runs.
-> - `dataminer-unit-testing`: Contrast with connector unit tests; this skill executes real-system tests.
 > - `github-actions-core`: Optional CI workflow selection; local package authoring and QAOps CLI runs do not require it.
 
 ## Changelog
@@ -66,7 +66,7 @@ Known failure mode this prevents (verified in a real session): the agent stated 
 | Test Automation script / element / service behavior on a real DataMiner | `dataminer-qaops` + `dataminer-qaops-integration-testing`, then `dataminer-qaops-test-runs` |
 | Create or update a DataMiner Test Package project | `dataminer-qaops-integration-testing` + `dataminer-sdk` |
 | Write the IDms code that the script or test uses to manipulate DataMiner | `dataminer-idms` |
-| Write SLProtocolMock-only QAction unit tests | `dataminer-unit-testing` |
+| Write SLProtocolMock-only QAction unit tests | `dataminer-connector-unit-testing` |
 | Build or scaffold with official Skyline templates/tools | `dataminer-sdk` |
 | Open a QAOps Low-Code App in a browser to look at it or screenshot it (not a test run) | `dataminer-browser-automation` |
 | Create/update a QAOps **configuration**, register a self-hosted DataMiner agent or cluster, manage global categories | `dataminer-qaops-ui-automation` + `dataminer-qaops-ui-configurations` |

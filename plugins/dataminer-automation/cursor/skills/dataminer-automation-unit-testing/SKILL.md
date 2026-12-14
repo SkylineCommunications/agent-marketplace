@@ -14,7 +14,7 @@ metadata:
 |---------|------|---------|
 | 1.2 | 2026-09-16 | Added explicit routing between pure unit, build/XSD, QAOps integration, host-specific UI, and post-deploy regression tests. |
 | 1.1 | 2026-09-15 | Removed direct ScriptParam construction guidance and added application-owned input seams plus deterministic test-parallelism rules. |
-| 1.0 | 2026-06-27 | Initial release. Automation-script counterpart of `dataminer-unit-testing`. |
+| 1.0 | 2026-06-27 | Initial release. Automation-script counterpart of `dataminer-connector-unit-testing`. |
 
 You write unit tests for the C# logic of an Automation script.
 

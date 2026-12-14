@@ -1,0 +1,153 @@
+import json
+import re
+import unittest
+import urllib.error
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+from uuid import UUID
+
+from run.main import build_parser, collect, get_data, main, parse_input
+from tests.payload_rules import find_payload_problems
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+MANIFEST_PATH = PROJECT_ROOT / "manifest.json"
+PROTOCOL_XML = PROJECT_ROOT.parent / "protocol.xml"
+ARGS = ["--item-id=42"]
+
+
+def fake_response(body=b"", status=200):
+    response = MagicMock()
+    response.status = status
+    response.read.return_value = body
+    response.__enter__.return_value = response
+    return response
+
+
+def status_body():
+    return (FIXTURES / "status_response.json").read_bytes()
+
+
+def items_body():
+    return (FIXTURES / "items_response.json").read_bytes()
+
+
+class ManifestTests(unittest.TestCase):
+    def test_manifest_identity_and_entry_point(self):
+        manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        script_id = manifest["project"]["id"]
+
+        self.assertEqual(script_id, str(UUID(script_id)))
+        self.assertEqual("ConnectorScript_1", manifest["project"]["name"])
+        self.assertEqual("run/main.py", manifest["runtime"]["python"]["entry_point"])
+
+    def test_protocol_references_manifest_guid(self):
+        manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        protocol = PROTOCOL_XML.read_text(encoding="utf-8")
+
+        self.assertIn(f'guid="{manifest["project"]["id"]}"', protocol)
+
+    def test_protocol_arguments_match_parser(self):
+        protocol = PROTOCOL_XML.read_text(encoding="utf-8")
+        declared = set(re.findall(r'<Argument name="([^"]+)"', protocol))
+        options = {
+            option[2:]
+            for action in build_parser()._actions
+            for option in action.option_strings
+            if option.startswith("--") and option != "--help"
+        }
+
+        self.assertEqual(declared, options)
+
+
+class ParseInputTests(unittest.TestCase):
+    def test_parse_input_reads_arguments(self):
+        self.assertEqual("42", parse_input(ARGS).item_id)
+
+    def test_parse_input_requires_arguments(self):
+        with self.assertRaises(SystemExit):
+            parse_input([])
+
+    def test_parse_input_rejects_unknown_arguments(self):
+        with self.assertRaises(SystemExit):
+            parse_input(ARGS + ["--unknown=1"])
+
+
+class CollectTests(unittest.TestCase):
+    @patch("run.main.urllib.request.urlopen")
+    def test_collect_uses_timeout_and_headers(self, mock_urlopen):
+        mock_urlopen.return_value = fake_response(status_body())
+
+        collect(parse_input(ARGS))
+
+        request = mock_urlopen.call_args.args[0]
+        self.assertIn("id=42", request.full_url)
+        self.assertEqual("application/json", request.get_header("Accept"))
+        self.assertTrue(request.get_header("User-agent"))
+        self.assertEqual(10, mock_urlopen.call_args.kwargs["timeout"])
+
+    @patch("run.main.urllib.request.urlopen")
+    def test_unavailable_api_raises(self, mock_urlopen):
+        mock_urlopen.side_effect = urllib.error.URLError("unreachable")
+
+        with self.assertRaises(urllib.error.URLError):
+            get_data(parse_input(ARGS))
+
+    @patch("run.main.urllib.request.urlopen")
+    def test_invalid_json_raises(self, mock_urlopen):
+        mock_urlopen.side_effect = [fake_response(status_body()), fake_response(b"<html>")]
+
+        with self.assertRaises(ValueError):
+            get_data(parse_input(ARGS))
+
+
+class MainTests(unittest.TestCase):
+    def run_main(self, mock_urlopen):
+        with patch("sys.argv", ["main.py"] + ARGS), \
+                patch.dict("os.environ", {"EDGE_RUN_SECRET": "test-secret"}, clear=True):
+            main()
+        return json.loads(mock_urlopen.call_args_list[-1].args[0].data)
+
+    @patch("run.main.urllib.request.urlopen")
+    def test_full_run_sends_valid_payload(self, mock_urlopen):
+        mock_urlopen.side_effect = [
+            fake_response(status_body()),
+            fake_response(items_body()),
+            fake_response(status=202),
+        ]
+
+        sent_payload = self.run_main(mock_urlopen)
+
+        self.assertEqual(3, mock_urlopen.call_count)
+        self.assertEqual([], find_payload_problems(sent_payload))
+
+    @patch("run.main.urllib.request.urlopen")
+    def test_run_logs_payload_and_never_the_secret(self, mock_urlopen):
+        mock_urlopen.side_effect = [
+            fake_response(status_body()),
+            fake_response(items_body()),
+            fake_response(status=202),
+        ]
+
+        with self.assertLogs("connector_script", level="INFO") as logs:
+            self.run_main(mock_urlopen)
+
+        output = "\n".join(logs.output)
+        self.assertIn("Edge Node answered HTTP 202", output)
+        self.assertNotIn("test-secret", output)
+
+    @patch("run.main.urllib.request.urlopen")
+    def test_failed_run_logs_and_reraises(self, mock_urlopen):
+        mock_urlopen.side_effect = urllib.error.URLError("unreachable")
+
+        with patch("sys.argv", ["main.py"] + ARGS), \
+                patch.dict("os.environ", {"EDGE_RUN_SECRET": "test-secret"}, clear=True), \
+                self.assertLogs("connector_script", level="ERROR") as logs, \
+                self.assertRaises(urllib.error.URLError):
+            main()
+
+        self.assertIn("Run failed", logs.output[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

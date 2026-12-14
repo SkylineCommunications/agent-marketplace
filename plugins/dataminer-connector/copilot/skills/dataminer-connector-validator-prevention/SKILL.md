@@ -4,14 +4,18 @@ description: 'DataMiner protocol.xml validator prevention rules: concise authori
 argument-hint: 'Describe the protocol.xml area being authored or the validator category to prevent: params, tables, HTTP, QActions, groups, timers, tree controls, etc.'
 license: LicenseRef-Skyline-Agent-Marketplace
 metadata:
-  updated: 2026-10-27
-  version: 1.21
+  updated: 2026-12-01
+  version: 1.25
 ---
 
 ## Changelog
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.25 | 2026-12-01 | Added `references/review-workflow.md` consolidating read-only connector review execution, normal and `first-release` output templates, and cross-session verdict reporting for single-agent `dataminer-connector` ownership. |
+| 1.24 | 2026-11-30 | Added `<QAction row="true">` prevention rules and review checks per `Protocol.QActions.QAction-row` (valid trigger targets, required `row="true"` when calling `protocol.RowKey()`, forbidden `row="true"` on standalone/response/context-menu triggers, and read-column same-table deadlock prevention). |
+| 1.23 | 2026-11-30 | Added prevention rule and review checklist check requiring `<Decimals>8</Decimals>` in both `<Interprete>` and `<Display>` for all `options="date"`, `options="datetime"`, and `options="datetime:minute"` parameters, and stated in the review checklist that `date`, `datetime`, and `time` parameters never get a unit. |
+| 1.22 | 2026-11-16 | Linked `FixImpact=Breaking` and Major Change Comparer findings to the `<MajorVersion>` vs. `<MinorVersion><Suppressions><Suppression type="MajorChange">` governance. |
 | 1.21 | 2026-10-27 | Added prevention rules and review checks for strict low-to-high `<Params>` ordering (forbidding page/feature interleaving of higher-ID tables before lower-ID parameters), removed fixed standalone/table ID range mandates, and clarified HTTP `Request@pid` vs `Request@url` (forbidding `url="[param:...]"` placeholders, which the validator does not catch). |
 | 1.20 | 2026-10-26 | Added explicit read/write parameter pair `<Name>`, `<Description>`, and `<Positions>` identity rule and review checklist item to prevent `_Write` or `(Write)` suffixes that break combined UI controls without triggering validator rule 2.22.5. |
 | 1.19 | 2026-10-23 | Added multi-file `QAction_1` (`precompile`) prevention rules (`using` inside `namespace` to prevent `CS1529`/`SA1200`, no global `QAction` class in `QAction_1`, consolidated NuGet versions, and `dllImport="[ProtocolName].[ProtocolVersion].QAction.1.dll"`). |
@@ -28,7 +32,7 @@ metadata:
 | 1.5 | 2026-06-24 | Added camelCase naming rule for standalone parameters in Params/IDs/Names/Descriptions; added Description title casing rule; added mandatory Units+Range rule for numeric standalone params; added Copy action `id` rule in Actions; added SNMP tag and camelCase items to Review Checklist. |
 | 1.4 | 2026-06-24 | Strengthened HTTP multiplicity rules: clarified that the same bad header key generates one finding per session (not just per connection), added guidance to grep all sessions in one pass. |
 | 1.3 | 2026-06-24 | Strengthened HTTP header rules: clarified "valid" header keys, added rule and example for vendor/non-standard headers (X-PAN-KEY style), added multiplicity-awareness note. |
-| 1.2 | 2026-05-27 | Added Authority Matrix (XML triangle): explicit ownership and conflict resolution between `dataminer-connector-protocol-xml`, this skill, `dataminer-connector-xml-authoring`, and `instructions/dataminer-protocol-xml.instructions.md`. |
+| 1.2 | 2026-05-27 | Added Authority Matrix (XML triangle): explicit ownership and conflict resolution between `dataminer-connector-protocol-xml`, this skill, `dataminer-connector-xml-authoring`, and `instructions/dataminer-connector-xml.instructions.md`. |
 | 1.1 | 2026-05-14 | Routed major-change workflow details to `dataminer-dis` and reduced duplicated MCC guidance. |
 | 1.0 | 2026-05-14 | Initial release. |
 
@@ -54,8 +58,10 @@ When a rule belongs to more than one area, keep the authoritative version here o
 ## Review Profile Selection
 
 The `review-checklist.md` reference is the default **normal connector review baseline**. Load and walk
-it for every connector review. Do not activate first-release-only evidence because a connector is new,
-has version `1.0`, uses a new branch, or is classified as `NEW`.
+it — together with `references/review-workflow.md` for the complete read-only review execution steps,
+output tables, and optional cross-session verdict reporting — for every connector review. Do not activate
+first-release-only evidence because a connector is new, has version `1.0`, uses a new branch, or is
+classified as `NEW`.
 
 Load
 `skills/dataminer-connector-validator-prevention/references/first-release-review-matrix.md`
@@ -77,7 +83,7 @@ checklist is supplied at execution time and is not stored in connector repositor
 - Warning findings should be addressed. If a warning is intentionally left, document why.
 - `Certainty=Certain` means fix it.
 - `Certainty=Uncertain` means verify it; if confirmed, fix it.
-- `FixImpact=Breaking` means do not auto-fix blindly. Assess versioning and major-change impact before changing shipped behavior.
+- `FixImpact=Breaking` means do not auto-fix blindly. Assess versioning and major-change impact before changing shipped behavior: default to a `<MajorVersion>` bump with `<Impact>` and `<ActionsToTake>`, and never use `<MinorVersion><Suppressions><Suppression type="MajorChange">` to silently strip or alter a previously shipped consumer contract without explicit human reviewer approval.
 - Bubble-up or blank severity findings still come from validator logic. Investigate them; do not suppress by default.
 
 ## Validator Scope
@@ -265,6 +271,7 @@ Load `dataminer-dis` as well when the user is working in Visual Studio with DIS 
 ## Params: Interpretation
 
 - `Interprete/Type`, `RawType`, `LengthType`, `Length`, `DefaultValue`, `Others`, and `Exceptions` must be valid for the parameter type.
+- Parameters with `<Measurement><Type options="date">number</Type></Measurement>`, `options="datetime"`, or `options="datetime:minute"` **MUST** set `<Decimals>8</Decimals>` in **both** `<Interprete><Decimals>8</Decimals></Interprete>` and `<Display><Decimals>8</Decimals></Display>` to prevent OLE Automation date rounding errors (default `Interprete/Decimals` is `6`), and must omit `<Display><Units>`.
 - Do not put SNMP data types in `RawType`.
 - Do not use invalid `Interprete/Type` for primary-key columns; use string behavior for primary keys.
 - Length fields must be valid numbers and consistent with length type.
@@ -338,8 +345,12 @@ Load `dataminer-dis` as well when the user is working in Visual Studio with DIS 
 
 - Every `QAction` needs a valid unique ID.
 - Every named `QAction` must have a valid, trimmed name.
-- `QAction@triggers` must reference existing parameters and use valid syntax.
+- `QAction@triggers` must reference existing parameters (or groups when `options="group"`) and use semicolon-separated IDs.
 - A shared/no-entry-point QAction should not define triggers.
+- **`QAction@row="true"` rules (`Protocol.QActions.QAction-row`)**:
+  - Set `row="true"` on a `<QAction>` when `triggers` targets a table **write column** parameter ID (e.g. a per-row button or editable cell), a table **read column** parameter ID (DataMiner 9.5.1+), an **SNMP-polled table** parameter ID, or a **multithreaded timer group** (`options="group"`). Any QAction whose C# code calls `protocol.RowKey()`, `protocol.NewRow()`, or `protocol.OldRow()` **must** have `row="true"` on its `<QAction>` element, or `protocol.RowKey()` will be empty at runtime. Do **not** use `protocol.RowIndex()` anymore — use `protocol.RowKey()` instead.
+  - **NEVER** set `row="true"` on a `<QAction>` triggered by a standalone parameter (HTTP response body/status parameters, `afterStartup` dummy parameters, standalone write parameters, or `<TableName>_ContextMenu` write parameters) or on a QAction-filled (HTTP/serial/virtual) table array PID.
+  - **CRITICAL Deadlock Prevention**: When tables are filled via QActions and a `<QAction row="true">` triggers on a table **read column** parameter, the executed QAction **MUST NOT** attempt to edit that **same table** (`FillArray`, `FillArrayWithColumn`, `SetRow`, `DeleteRow`, etc.). Because the table is locked during the fill, attempting to edit the same table causes a **deadlock** (`Protocol.QActions.QAction-row` Remarks). Compute derived column values inside the QAction that fills the table before calling `FillArray`, or trigger on a write column parameter instead.
 - Conditions must reference existing parameters and valid expressions.
 - `encoding` must be supported; prefer `csharp` for modern QActions.
 - `dllImport` should use supported placeholders (such as `dllImport="[ProtocolName].[ProtocolVersion].QAction.1.dll"` when importing precompiled `QAction 1`) and must avoid deprecated DLL references.
@@ -517,4 +528,5 @@ Before finishing a `protocol.xml` change:
 - Confirm every read/write parameter pair shares the exact same `<Name>`, `<Description>`, and `<Positions>` (no `_Write`, `Write`, `(Write)`, or `Set` suffix on the write parameter).
 - Confirm all `<Param id="...">` elements in `<Params>` (and all ID-based sections) are ordered from low ID to high ID across the entire section, with only the read/write parameter pair exception (never grouped or interleaved by page, endpoint, or feature in a way that places higher-ID parameters before lower-ID parameters).
 - Confirm every HTTP `<Request>` uses `url` only for a literal URL path and uses `pid="<paramId>"` (omitting `url`) when a parameter contains the URL — never `url="[param:...]"`.
+- Confirm every parameter (standalone `read`, standalone `write`, or table column) with `<Measurement><Type options="date">number</Type></Measurement>`, `options="datetime"`, or `options="datetime:minute"` has `<Decimals>8</Decimals>` in **both** `<Interprete>` and `<Display>`, and omits `<Display><Units>`.
 - Run the validator and use its full output for exact rule IDs and details.

@@ -1,7 +1,7 @@
 {
   "name": "dataminer-connector",
-  "version": "0.2.0",
-  "description": "DataMiner connector orchestration, XML, QAction, validation, testing, documentation, and simulation agents.",
+  "version": "0.2.1",
+  "description": "Build, fix, test, investigate, review, document, and package Skyline DataMiner connectors with specialist skills.",
   "author": {
     "name": "Skyline Communications",
     "url": "https://github.com/SkylineCommunications"

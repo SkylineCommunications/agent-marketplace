@@ -1,17 +1,23 @@
 ---
 name: dataminer-connector-agent
-description: 'Orchestrator reference material for DataMiner connector development: plan templates, Connector Map format, skill routing table, and NuGet package guidance. Loaded by the dataminer-connector agent for planning and delegation.'
+description: 'Reference material for DataMiner connector development: plan templates, Connector Map format, skill routing table, task routes, and NuGet package guidance. Loaded by the dataminer-connector agent for planning and execution.'
 argument-hint: 'Describe the connector task: e.g. "create SNMP connector for Vendor X", "add HTTP polling group to existing connector", "fix validator error 2.5.1", "investigate why table is not populating", "review my connector", "generate help documentation"'
 license: LicenseRef-Skyline-Agent-Marketplace
 metadata:
-  updated: 2026-10-27
-  version: 2.18
+  updated: 2026-12-02
+  version: 2.24
 ---
 
 ## Changelog
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 2.24 | 2026-12-02 | Enforced exact backticked active-route skill IDs and `DataMiner Connector` ownership across all plans (including Lightweight Mode) and draft §4 confirmation summaries on Turn-1 `SCRIPTED` requests. |
+| 2.23 | 2026-12-01 | Updated route matrix, `plan-templates.md`, and `task-routes.md` from multi-subagent delegation to single-agent `dataminer-connector` ownership backed by specialist skills. |
+| 2.22 | 2026-11-30 | Updated `plan-templates.md` for explicit `row="true"` planning in the QActions table and same-table deadlock prevention (`Protocol.QActions.QAction-row`). |
+| 2.21 | 2026-11-30 | Added the planning rule in `plan-templates.md` requiring `<Decimals>8</Decimals>` in both `<Interprete>` and `<Display>` for `options="date"`, `options="datetime"`, and `options="datetime:minute"` parameters. |
+| 2.20 | 2026-11-20 | Added explicit classification headers to all plan templates in `plan-templates.md` to ensure Phase 1 task classification is retained in the final response and plan. |
+| 2.19 | 2026-11-16 | Added the Prior-Change and Regression-History Gate in `task-routes.md` and `plan-templates.md` so `BUGFIX` and `FEATURE` plans check `<VersionHistory>` and git history before altering shipped `<NamingFormat>`, column types, foreign keys, or polling behavior. |
 | 2.18 | 2026-10-27 | Updated `plan-templates.md` to require ordering planned parameters strictly from low PID to high PID (with only the read/write pair exception; never grouped or interleaved by page/endpoint) and using `Request@pid` instead of `Request@url` when a parameter holds an HTTP request URL. |
 | 2.17 | 2026-10-26 | Added explicit planning rule in `plan-templates.md` requiring read/write parameter pairs to be planned with identical `<Name>`, `<Description>`, and `<Positions>` (never `_Write` or `(Write)` suffixes). |
 | 2.16 | 2026-10-23 | Added auto-generated worktree placeholder branch detection and prompt-aligned semantic branch naming constraint via rename_branch and rename_session. |
@@ -33,7 +39,7 @@ metadata:
 | 2.0 | 2026-04-13 | Removed duplicated Phase 1-6 workflow (now owned exclusively by the paired agent). Skill now focuses on reference routing, NuGet guidance, and constraints. |
 | 1.2 | 2026-03-28 | Initial release. |
 
-> **Paired agent**: `dataminer-connector` — owns the Phase 1-6 workflow, persona, classify table, and subagent delegation. This skill owns plan templates, skill routing, and NuGet guidance. Keep shared concepts (phase names, classify categories) in sync.
+> **Paired agent**: `dataminer-connector` — owns the Phase 1–6 single-writer workflow, persona, and task classification. This skill owns plan templates, skill routing, task routes, and NuGet guidance. Keep shared concepts (phase names, classify categories) in sync.
 
 - Schema reference: https://docs.dataminer.services/develop/schemadoc/SchemaProtocol.html
 - Dev guide: https://docs.dataminer.services/develop/devguide/Connector/Getting_started_with_data_source_integrations.html
@@ -79,7 +85,7 @@ Before proposing changes in the plan, load `dataminer-nugets` and consult `datam
 | Manipulating the DataMiner System from code (elements, parameters, scripts via IDms) | `dataminer-idms` |
 | Skyline NuGet package selection and package-specific API usage | `dataminer-nugets` |
 | New connector scaffolding | `dataminer-sdk` (load `references/connector-template-reference.md`) |
-| Unit tests with SLProtocolMock | `dataminer-unit-testing` |
+| Unit tests with SLProtocolMock | `dataminer-connector-unit-testing` |
 | Validator CLI and result interpretation | `dataminer-connector-validation` |
 | Inline validation gates (XSD, build quality) | `dataminer-connector-validation-gates` |
 | Connector help/documentation pages | `dataminer-connector-help` |
@@ -89,20 +95,20 @@ Before proposing changes in the plan, load `dataminer-nugets` and consult `datam
 
 ## Connector Route Matrix
 
-| Task class | Required analysis | Primary route | Final gate |
+| Task class | Required analysis | Primary skill route (`dataminer-connector` single owner) | Final gate |
 |---|---|---|---|
-| NEW / FEATURE / BUGFIX | Full Connector Map and target/toolchain decision | XML author → conditional helper → QAction writer → tests | Build + official validator; compare when shipped behavior may change |
-| INVESTIGATION / REVIEW | Full read-only Connector Map and source/evidence inventory | Investigator or reviewer | Evidence-backed report; no mutation |
-| TESTING | Connector Map plus production/test project graph and seam boundary | Test writer | Exact test build/run; validator if production files changed |
-| PACKAGING | Solution/project shape and package inputs | SDK or classic packager reference | Official package command + content/identity verification |
-| RELEASE | Version, branch, catalog, compare, and release metadata | SDK/DIS/validator route | Build + validator + compare/release evidence |
-| DEPLOYMENT | Immutable artifact identity and target environment | Catalog/package/QAOps deployment route | Artifact hash, target result, rollback evidence |
-| MIGRATION | Source/target project and compatibility map | Orchestrator + SDK/package/migration references | Source/target build, validator/compare, compatibility and rollback decision |
+| NEW / FEATURE / BUGFIX | Full Connector Map and target/toolchain decision | `dataminer-connector-xml-authoring` → conditional `dataminer-connector-qaction-helper` → `dataminer-connector-qaction` → `dataminer-connector-unit-testing` | Build + official validator; compare when shipped behavior may change |
+| SCRIPTED | API discovery & §4 confirmation summary | `dataminer-connector-script-solution` (official templates, virtual XML, Python, tests; optional `PACKAGE-ONLY`) | `G1–G10` gates (+ `P1–P3` when packaging requested) |
+| INVESTIGATION / REVIEW | Full read-only Connector Map and source/evidence inventory | `dataminer-connector-debugging` or `dataminer-connector-validator-prevention` (`references/review-workflow.md`) | Evidence-backed report; no mutation |
+| TESTING | Connector Map plus production/test project graph and seam boundary | `dataminer-connector-unit-testing` (or `dataminer-qaops-integration-testing` for live tests) | Exact test build/run; validator if production files changed |
+| PACKAGING | Solution/project shape and package inputs | `dataminer-sdk` or `dataminer-connector-dmprotocol-packaging` (scripted: `dataminer-connector-script-solution`) | Official package command + content/identity verification |
+| RELEASE | Version, branch, catalog, compare, and release metadata | `dataminer-sdk` / `dataminer-dis` / `dataminer-connector-validation` | Build + validator + compare/release evidence |
+| DEPLOYMENT | Immutable artifact identity and target environment | Catalog/package/`dataminer-qaops` deployment route | Artifact hash, target result, rollback evidence |
+| MIGRATION | Source/target project and compatibility map | `dataminer-sdk` + package/migration references | Source/target build, validator/compare, compatibility and rollback decision |
 
-The connector orchestrator owns the sequence and retries. Specialists do not hand off to another specialist directly. Allow at most three attempts per gate with the exact finding; after the third failure, stop and report the blocker. For detailed lifecycle stage separation, task-type-specific delegation rules, and required evidence per task class, see [references/task-routes.md](references/task-routes.md).
+`dataminer-connector` owns execution ordering and retries directly as sole writer. Allow at most three attempts per failing gate with the exact finding; after the third failure, stop and report `BLOCKED`. For detailed lifecycle stage separation, task-type-specific execution rules, and required evidence per task class, see [references/task-routes.md](references/task-routes.md).
 
-XML ownership, including QAction registration and late C# change requests, follows
-`references/plan-templates.md`. No timeout or poll count authorizes a concurrent writer.
+Always complete XML edits and conditional helper refresh before C# QAction changes (`references/plan-templates.md`).
 REVIEW/INVESTIGATION bypass implementation repair gates and apply
 `dataminer-manifest/references/read-only-assessment.md`.
 

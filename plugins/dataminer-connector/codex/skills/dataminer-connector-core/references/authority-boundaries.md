@@ -12,7 +12,7 @@ their own prompts.
 | QAction API ownership, threading, bulk calls, logging, and generated helpers | `dataminer-connector-qaction` and `dataminer-nugets` | Use the API/reference examples; do not duplicate method contracts in agents |
 | Runtime investigation, RTEs, pending calls, Stream Viewer, SNMP performance, smart-serial, Swarming, and TLS | `dataminer-connector-debugging` and communication references | Classify code/device/environment causes and report evidence |
 | DIS XML/C# authoring, comparer, and Automation Inject | `dataminer-dis` and its Automation workflow reference | Use DIS only as the supported interactive workflow; retain CLI/XSD/QAOps gates |
-| Help pages, Catalog metadata, packaging, QAOps, publication, deployment, and rollback | `dataminer-connector-help`, `dataminer-catalog-hygiene`, `dataminer-dmprotocol-packaging`, `dataminer-qaops-*`, and `dataminer-sdk` | Keep lifecycle stages separate and record immutable artifact evidence |
+| Help pages, Catalog metadata, packaging, QAOps, publication, deployment, and rollback | `dataminer-connector-help`, `dataminer-catalog-hygiene`, `dataminer-connector-dmprotocol-packaging`, `dataminer-qaops-*`, and `dataminer-sdk` | Keep lifecycle stages separate and record immutable artifact evidence |
 
 When two sources disagree, prefer the pinned schema/package evidence and record the conflict in the
 owning reference. An agent may summarize a rule, but its summary must point to the owner and must

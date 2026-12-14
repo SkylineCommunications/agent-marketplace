@@ -4,11 +4,11 @@ description: 'protocol.xml, DPML, DataMiner connector XML schema authority: use 
 argument-hint: Describe the protocol.xml element, attribute, enum, schema error, or XML area to source-check.
 license: LicenseRef-Skyline-Agent-Marketplace
 metadata:
-  updated: 2026-10-27
-  version: 3.3
+  updated: 2026-11-30
+  version: 3.4
 ---
 
-Read the [Protocol XML guard rails](references/dataminer-protocol-xml.instructions.md)
+Read the [Protocol XML guard rails](references/dataminer-connector-xml.instructions.md)
 alongside the relevant schema references. Published plugins include a copy beside this skill's
 references and a native Copilot rule. Automatic application is client-dependent; load the
 guidance explicitly when it is not attached.
@@ -17,6 +17,7 @@ guidance explicitly when it is not attached.
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 3.4 | 2026-11-30 | Documented `<QAction row="true">` semantics in `protocol-qactions.md`: valid trigger targets (including multithreaded timer response groups and `qactionBefore`/`qactionAfter`), forbidden uses, and the read-column same-table deadlock rule. |
 | 3.3 | 2026-10-27 | Clarified `Request@url` vs `Request@pid` in `protocol-http.md`: `url` specifies a literal URL string, `pid` replaces `url` when a parameter holds the URL, and `[param:...]` placeholder syntax inside `url` is forbidden. |
 | 3.2 | 2026-10-26 | Clarified `Param/Name` uniqueness in `protocol-params.md` to explicitly document the read/write parameter pair exception requiring identical `<Name>` and `<Description>` on both parameters. |
 | 3.1 | 2026-09-27 | Aligned packaged resource references and execution contracts. |

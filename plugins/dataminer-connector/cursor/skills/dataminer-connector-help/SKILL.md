@@ -4,14 +4,15 @@ description: 'Guidelines for writing DataMiner connector help/documentation page
 argument-hint: 'Describe the documentation task: e.g. "create help page for this connector", "document the connection settings"'
 license: LicenseRef-Skyline-Agent-Marketplace
 metadata:
-  updated: 2026-10-07
-  version: 2.2
+  updated: 2026-12-01
+  version: 2.3
 ---
 
 ## Changelog
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 2.3 | 2026-12-01 | Consolidated `protocol.xml` extraction workflow and `dataminer-docs-house-style` prose requirement into this skill for single-agent `dataminer-connector` ownership. |
 | 2.2 | 2026-10-07 | Updated paired agent reference to dataminer-connector-help-writer. |
 | 2.1 | 2026-09-16 | Added front matter, repository/TOC, conditional Web Interface and Redundancy, and documentation validation gates. |
 | 2.0 | 2026-04-13 | Extracted Connection Documentation Templates into `references/connection-templates.md`. |
@@ -21,7 +22,15 @@ metadata:
 
 Guidelines for creating connector documentation pages following Skyline Communications standards.
 
-> **Paired agent**: `dataminer-connector-help-writer` — owns workflow, extraction logic, and output format. This skill owns page structure templates, section requirements, and formatting rules. Keep shared concepts (page types, required sections) in sync.
+> **Paired agent**: `dataminer-connector` — owns connector classification, Connector Maps, and documentation verification gates. Load `dataminer-connector-core` and `dataminer-docs-house-style` alongside this skill so extracted protocol details and generated prose follow DataMiner spelling, grammar, and terminology conventions.
+
+## Extraction Workflow
+
+Before authoring or updating pages, extract from `protocol.xml` (or the Connector Map):
+1. Connector `<Name>`, `<Vendor>`, `<Description>`, and `<ElementType>`.
+2. Connection types (`<Type>`, `advanced`) and `<PortSettings>` defaults (IP, port, bus address).
+3. UI pages and key operator parameters (`<Display pageOrder="...">` and `<Positions>`).
+4. Displayed tables (columns, display keys, purpose), DVE `<ExportRules>`, redundancy, and DCF parameter groups.
 
 ---
 

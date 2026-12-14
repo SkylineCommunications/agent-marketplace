@@ -114,7 +114,7 @@ Reviewed on **2026-09-14**. The NuGet packages declare repository URL <https://g
 
 This evidence resolves the former `Run`-versus-`ShowDialog` conflict by Toolkit version; there is no universal either/or choice. The pinned `dataminer-docs` revision `103263b74f73d172b7c7bc3fc10c3bae6d8ffc2c` still shows `InteractiveController.Run` in its getting-started example. That example is version-lagged: the signed package public API and compile evidence above govern version-specific authoring. Pin/select the Toolkit version first, then use `Run(initialDialog)` for `<= 9.0.1`, preferred `ShowDialog(initialDialog)` for 9.0.2–9.0.11, or `ShowDialog(initialDialog)` for `>= 10.0.1`, where `Run` is no longer public. These controller members are distinct from the Automation entry point `Script.Run(IEngine)`.
 
-Local executable evidence is maintained in `tests/fixtures/dataminer-ias` and run by `scripts/validate-dataminer-ias-fixtures.ps1`.
+Local executable evidence is maintained in `tests/fixtures/dataminer-automation-ias` and run by `scripts/validate-dataminer-automation-ias-fixtures.ps1`.
 
 ### Pinned interactivity authority
 

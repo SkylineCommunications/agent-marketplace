@@ -1,0 +1,67 @@
+import json
+import unittest
+import urllib.error
+from unittest.mock import MagicMock, patch
+
+from run.main import push_data_to_edge_node
+
+
+def fake_response(status=202):
+    response = MagicMock()
+    response.status = status
+    response.__enter__.return_value = response
+    return response
+
+
+class PushTests(unittest.TestCase):
+    def setUp(self):
+        environment = patch.dict("os.environ", {"EDGE_RUN_SECRET": "test-secret"}, clear=True)
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    @patch("run.main.urllib.request.urlopen")
+    def test_sends_payload_with_run_secret(self, mock_urlopen):
+        mock_urlopen.return_value = fake_response()
+
+        push_data_to_edge_node({"Value": 42.5})
+
+        request = mock_urlopen.call_args.args[0]
+        self.assertEqual("http://localhost:5016/api/data", request.full_url)
+        self.assertEqual("POST", request.get_method())
+        self.assertEqual("test-secret", request.get_header("Runsecret"))
+        self.assertEqual("application/json", request.get_header("Content-type"))
+        self.assertEqual({"Value": 42.5}, json.loads(request.data))
+        self.assertEqual(30, mock_urlopen.call_args.kwargs["timeout"])
+
+    @patch("run.main.urllib.request.urlopen")
+    def test_rejected_push_raises(self, mock_urlopen):
+        mock_urlopen.side_effect = urllib.error.HTTPError(
+            "http://localhost:5016/api/data", 401, "Unauthorized", {}, None
+        )
+
+        with self.assertRaises(urllib.error.HTTPError):
+            push_data_to_edge_node({"Value": 42.5})
+
+    @patch("run.main.urllib.request.urlopen")
+    def test_unexpected_status_raises(self, mock_urlopen):
+        mock_urlopen.return_value = fake_response(500)
+
+        with self.assertRaises(RuntimeError):
+            push_data_to_edge_node({"Value": 42.5})
+
+    @patch(
+        "run.main.urllib.request.urlopen",
+        side_effect=urllib.error.URLError("Edge Node unreachable"),
+    )
+    def test_unreachable_edge_node_raises(self, mock_urlopen):
+        with self.assertRaises(urllib.error.URLError):
+            push_data_to_edge_node({"Value": 42.5})
+
+    def test_requires_run_secret(self):
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaisesRegex(ValueError, "EDGE_RUN_SECRET"):
+                push_data_to_edge_node({})
+
+
+if __name__ == "__main__":
+    unittest.main()

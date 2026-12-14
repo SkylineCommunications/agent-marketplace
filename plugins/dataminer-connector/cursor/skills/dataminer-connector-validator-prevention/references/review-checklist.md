@@ -1,8 +1,8 @@
 # Connector Review Checklist — Additional Quality Domains
 
-Extracted from `agents/dataminer-connector-reviewer.agent.md` Step 4. The reviewer agent loads this reference and walks every domain. Use it as a finite checklist — do not skip domains because nothing obvious is wrong.
+Normal connector review baseline for `dataminer-connector` (used alongside `references/review-workflow.md`). Load this reference and walk every domain as a finite checklist — do not skip domains because nothing obvious is wrong.
 
-Findings discovered through this checklist should be reported with severity (Critical/Major/Minor/Info) and a concrete suggested fix, following the reviewer agent's Output Format.
+Findings discovered through this checklist should be reported with severity (Critical/Major/Minor/Style) and a concrete suggested fix, following the Output Format in `references/review-workflow.md`.
 
 ## Review profile boundary
 
@@ -83,6 +83,10 @@ evidence is reported as `UNVERIFIED` or `BLOCKED`, not silently passed.
 
 - Flag QActions that only contain simple `if`-checks that could be replaced with XML `<Condition>` elements on groups, timers, or triggers.
 - Verify that code shared across two or more QActions (and non-trivial models, parsers, and helpers) lives in `QAction_1` (`options="precompile"`), organized into logical folders, namespaces, and dedicated `.cs` files (with `using` directives inside the `namespace` block) rather than a single monolithic `QAction_1.cs`.
+- Verify `<QAction row="true">` usage (`Protocol.QActions.QAction-row`):
+  - Every QAction triggered by a table write column, table read column (9.5.1+), SNMP-polled table PID, or multithreaded timer group (`options="group"`) — or calling `protocol.RowKey()`, `protocol.NewRow()`, or `protocol.OldRow()` in C# — has `row="true"` on its `<QAction>` tag, and uses `protocol.RowKey()` instead of deprecated `protocol.RowIndex()`.
+  - No `<QAction>` triggered by a standalone parameter (HTTP response body/status, `afterStartup` dummy, standalone write parameter, or `<TableName>_ContextMenu` write parameter) or a QAction-filled table array PID has `row="true"`.
+  - Flag as **Critical** any `<QAction row="true">` triggered by a **read column** of a QAction-filled table that attempts to edit that **same table** (`FillArray`, `FillArrayWithColumn`, `SetRow`, `DeleteRow`, etc.) — the table is locked during the fill and causes a **deadlock**.
 
 ## VersionHistory
 
@@ -112,9 +116,9 @@ evidence is reported as `UNVERIFIED` or `BLOCKED`, not silently passed.
 - All `<Param id="...">` elements in `<Params>` are physically ordered from low ID to high ID across the entire section, with only the read/write parameter pair exception (where the write parameter immediately follows its read parameter); never grouped or interleaved by page, endpoint, or feature in a way that places higher-ID parameters before lower-ID parameters.
 - Read/write parameter pairs share the exact same `<Name>`, `<Description>`, and `<Positions>` (never append `_Write`, `Write`, `(Write)`, or `Set` to the write parameter's `<Name>` or `<Description>`, otherwise the UI will not render them properly even on the same position).
 - Avoid True/False display values.
-- All applicable params must have a unit; for dimensionless numbers (counts, IDs, indices, etc.) suppress validator rule 2.9.7 instead.
+- All applicable params must have a unit; for dimensionless numbers (counts, IDs, indices, etc.) suppress validator rule 2.9.7 instead. `date`, `datetime`, and `time` parameters (including `:minute`/`:hour` variants) never get a unit.
 - Displayed params must have `<Subtext>` tooltips describing the parameter in plain language (never include technical details like SNMP OIDs).
-- Date/time params use `"date"`, `"time"`, or `"datetime"` measurement.
+- Date/time params use `"date"`, `"time"`, or `"datetime"` measurement, and every `"date"` or `"datetime"` (`"datetime:minute"`) parameter defines `<Decimals>8</Decimals>` in both `<Interprete>` and `<Display>` (and omits `<Display><Units>`).
 - `<Range>` on displayed number params where bounds are determinable; suppress 2.11.1 for unbounded numbers.
 - Monitored params should have alarm thresholds where determinable; suppress 2.5.1 for params without industry-standard defaults.
 

@@ -173,7 +173,7 @@ DateTime dt = DateTimeOffset.FromUnixTimeMilliseconds(epochMs).UtcDateTime;
 
 ### OA Date for DataMiner Parameters
 
-DataMiner stores date/time parameters as OLE Automation dates (doubles):
+DataMiner stores `options="date"` and `options="datetime"` parameters as OLE Automation dates (`double` days since `1899-12-30`). Ensure the target `<Param>` in `protocol.xml` defines `<Decimals>8</Decimals>` in **both** `<Interprete>` and `<Display>` alongside `<Measurement><Type options="datetime">number</Type></Measurement>` to avoid rounding errors:
 
 ```csharp
 double oaDate = DateTime.UtcNow.ToOADate();

@@ -11,12 +11,12 @@ tools:
 - Bash
 skills:
 - dataminer-automation-core
+- dataminer-automation-gqi-ad-hoc-data-source
 - dataminer-automation-node-recovery
 - dataminer-automation-scripting
 - dataminer-automation-srm
 - dataminer-automation-unit-testing
 - dataminer-automation-user-defined-api
-- dataminer-gqi-ad-hoc-data-source
 - dataminer-logging
 - dataminer-manifest
 ---
@@ -37,7 +37,7 @@ keeping host-specific Automation behavior in the correct runtime validation surf
 
 Load `dataminer-automation-core`, `dataminer-automation-unit-testing`, and `dataminer-automation-scripting` only for
 normal Engine code. For specialized work also load the matching feature skill:
-`dataminer-gqi-ad-hoc-data-source`, `dataminer-automation-srm`, `dataminer-automation-user-defined-api`, or
+`dataminer-automation-gqi-ad-hoc-data-source`, `dataminer-automation-srm`, `dataminer-automation-user-defined-api`, or
 `dataminer-automation-node-recovery`.
 
 ## Workflow

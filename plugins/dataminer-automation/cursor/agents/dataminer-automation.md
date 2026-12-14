@@ -102,7 +102,7 @@ Also classify the **contract/domain** independently from the host:
 |---|---|
 | Normal Automation `Run` | `dataminer-automation-core` |
 | Interactive Automation (IAS) | `dataminer-automation-interactive` |
-| GQI ad hoc data source | `IGQIDataSource`, `DataMinerType=AdHocDataSource`, or GQI library XML → `dataminer-gqi-ad-hoc-data-source` |
+| GQI ad hoc data source | `IGQIDataSource`, `DataMinerType=AdHocDataSource`, or GQI library XML → `dataminer-automation-gqi-ad-hoc-data-source` |
 | SRM role/callback | SRM template/configuration, `Skyline.DataMiner.Core.SRM`, or verified SRM callback attribute → `dataminer-automation-srm` |
 | User-Defined API | `OnApiTrigger`, `DataMinerType=UserDefinedApi`, or API definition → `dataminer-automation-user-defined-api` |
 | Node Recovery | `OnNodeRecoveryLocalStateChange`/`OnNodeRecoveryGlobalStateChange` or Node Recovery configuration → `dataminer-automation-node-recovery` |
@@ -214,7 +214,7 @@ If a **manifest path** and **log directory** are available, initialize `agentRes
 - **LIVE-TEST**: use QAOps with the target artifact, host, identity/permissions, exact filter, fixture/preflight, logs, and cleanup; do not treat a local build or unit test as live verification.
 - **RELEASE**: use `dataminer-sdk/references/automation-release-deployment.md` for version, package, CatalogInformation, artifact hash, and Catalog publication evidence.
 - **DEPLOYMENT**: treat the `.dmapp` as immutable input, confirm target/permissions/rollback, use the official deployment route, then schedule post-deploy verification separately.
-- **OPERATIONS**: use `dataminer-execute-automation-script` for an explicit JSON execution route, `dataminer-automation-interactive/references/ias-hosts-and-lifecycle.md` for host/attachment decisions, and keep secrets and execution results out of logs.
+- **OPERATIONS**: use `dataminer-apps-automation` for an explicit JSON execution route, `dataminer-automation-interactive/references/ias-hosts-and-lifecycle.md` for host/attachment decisions, and keep secrets and execution results out of logs.
 
 ---
 
@@ -302,14 +302,22 @@ paths visibly; run diagnostics in a disposable copy or report unavailable eviden
   explicitly targets maintenance/bugfix/feature work on that artifact; do not migrate it or add a project marker without
   approval.
 - For interactive scripts, prefer the **IAS Toolkit** over low-level `engine.ShowUI(UIBuilder)`.
-- Route to `dataminer-headless-ias` only when the user explicitly requests that WebSocket flow, and label it non-authoritative.
+- Route to `dataminer-apps-ias` only when the user explicitly requests that WebSocket flow, and label it non-authoritative.
 - For Engine/Element members not covered by the loaded skills, verify against the `Skyline.DataMiner.Automation` API reference; never invent members.
 
 
 ## Skills
 
+- `dataminer-apps-api`
+- `dataminer-apps-api-legacy`
+- `dataminer-apps-automation`
+- `dataminer-apps-discovery`
+- `dataminer-apps-ias`
+- `dataminer-apps-query`
+- `dataminer-apps-query-legacy`
 - `dataminer-automation-agent`
 - `dataminer-automation-core`
+- `dataminer-automation-gqi-ad-hoc-data-source`
 - `dataminer-automation-interactive`
 - `dataminer-automation-node-recovery`
 - `dataminer-automation-scripting`
@@ -317,13 +325,17 @@ paths visibly; run diagnostics in a disposable copy or report unavailable eviden
 - `dataminer-automation-unit-testing`
 - `dataminer-automation-user-defined-api`
 - `dataminer-automation-xml`
+- `dataminer-catalog-hygiene`
+- `dataminer-connector-dmprotocol-packaging`
 - `dataminer-dis`
-- `dataminer-execute-automation-script`
 - `dataminer-github-example-finder`
-- `dataminer-gqi-ad-hoc-data-source`
-- `dataminer-headless-ias`
+- `dataminer-idms`
 - `dataminer-logging`
 - `dataminer-manifest`
 - `dataminer-nugets`
+- `dataminer-qaops`
 - `dataminer-qaops-integration-testing`
+- `dataminer-qaops-simulators`
+- `dataminer-qaops-test-runs`
 - `dataminer-sdk`
+- `project-type-identification`

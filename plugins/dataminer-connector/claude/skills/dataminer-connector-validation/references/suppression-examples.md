@@ -195,3 +195,77 @@ When a parameter DOES have a well-known range, add it instead of suppressing:
 - `Cumulative counter with no meaningful upper bound`
 - `Unbounded metric, no determinable range`
 - `Free-form numeric identifier, range not applicable`
+
+---
+
+## Major Change Comparer Governance: `<MajorVersion>` vs. `<MinorVersion><Suppressions>`
+
+Inline `<!-- SuppressValidator -->` comments suppress **static** validator findings only. When comparing a modified connector against a shipped baseline (`dataminer-validator compare protocol-solution` or DIS Comparer), Major Change Checker (MCC) findings follow a separate three-way governance contract based on [DataMiner Protocol Version Impact](https://docs.dataminer.services/develop/devguide/Connector/ImpactOfProtocolChanges/ImpactOfProtocolVersionChanges.html):
+
+| Mechanism | Where in `protocol.xml` | When to Use |
+|---|---|---|
+| **1. `<MajorVersion>` increment** *(default for real breaking changes)* | New `<MajorVersion id="...">` in `<VersionHistory>` + root `<Version>` bump (`X.Y.Z.W` → `X.Y.(Z+1).1`) | **Default whenever shipped operator/consumer contracts change**. Covers all impacting categories: **Protocol changes** (DCF, connections, layout, DVE export names, page names, minimum DMA version, protocol name, InterApp), **Parameter changes** (descriptions, IDs, discreets/exceptions, Interprete, ranges, matrix size, alarm/trend monitoring, removals), and **Table changes** (primary keys, display keys / naming format, displayColumn, partial/logger tables, column ordering). Include `<Impact>` and `<ActionsToTake>` (and optional `coversMajorChanges="<code1>;<code2>"`). |
+| **2. `<MinorVersion><Suppressions>`** *(narrow exception)* | Inside the new `<MinorVersion>` under `<Suppressions><Suppression type="MajorChange">` | **Only** for genuine non-impacting comparer false positives (tool limitations where external behavior/contracts remain strictly intact) or when a human reviewer explicitly authorizes restoring a broken regression within the active minor line. |
+| **3. Inline `<!-- SuppressValidator -->`** | Directly wrapping a `<Param>` child element | Static validator checks (`validate protocol-solution`) only — **never** use inline XML comments to silence comparer/MCC findings. |
+
+### Governance Rules for Breaking Comparer Findings
+
+- **Never silently suppress breaking comparer findings inside a minor version** if the change alters or breaks behavior, data, or naming relied upon by existing systems (Alarm Console rows, Alarm/Trend templates, Dashboards, Visio drawings, Automation scripts, DVEs, DCF connections, or external APIs).
+- When resolving a defect or adding functionality that touches an existing contract, **first prefer preserving backward compatibility cleanly**. If the external contract must change, **default to a `<MajorVersion>` range increment** (`X.Y.Z.W` → `X.Y.(Z+1).1`) and document the impact and required user actions, or surface the decision explicitly for human reviewer approval.
+
+### Schema-Valid `<MajorVersion>` Impact Entry (Preferred Default)
+
+```xml
+<MajorVersion id="2">
+  <Changes>
+    <Change coversMajorChanges="2.39.4">
+      <Impact>Table display keys updated to include device interface identifier.</Impact>
+      <ActionsToTake>
+        <ActionToTake>Review existing Alarm Templates, Dashboards, and Automation scripts that filter on this table's display keys.</ActionToTake>
+      </ActionsToTake>
+    </Change>
+  </Changes>
+  <MinorVersions>
+    <MinorVersion id="1" basedOn="1.0.0.12">
+      <Date>2026-11-20</Date>
+      <Provider>
+        <Author>ABC</Author>
+        <Company>Skyline Communications</Company>
+      </Provider>
+      <Changes>
+        <Change>Updated table display key format to distinguish duplicate interface rows.</Change>
+      </Changes>
+      <References>
+        <TaskId>123456</TaskId>
+      </References>
+    </MinorVersion>
+  </MinorVersions>
+</MajorVersion>
+```
+
+### Schema-Valid `<MinorVersion><Suppressions>` Entry (False Positives / Explicitly Approved Only)
+
+Per the protocol root schema, `<Suppression type="MajorChange">` requires `<ResultId>`, `<Location>`, and `<Reason>` (with optional `taskId` attribute):
+
+```xml
+<MinorVersion id="13" basedOn="1.0.0.12">
+  <Date>2026-11-20</Date>
+  <Provider>
+    <Author>ABC</Author>
+    <Company>Skyline Communications</Company>
+  </Provider>
+  <Changes>
+    <Fix>Restricted configuration parameter range to valid device thresholds.</Fix>
+  </Changes>
+  <References>
+    <TaskId>123456</TaskId>
+  </References>
+  <Suppressions>
+    <Suppression type="MajorChange">
+      <ResultId>2.32.2</ResultId>
+      <Location>Protocol/Params/Param[@id:100]/Display/Range/Low</Location>
+      <Reason>Values below the new lower bound were never valid on the physical device.</Reason>
+    </Suppression>
+  </Suppressions>
+</MinorVersion>
+```

@@ -95,18 +95,39 @@ When the existing solution consumes those generated members and `protocol.xml` c
 
 Design with this distinction in mind. Do not assume a queued group has already executed after `SetParameter` or `CheckTrigger` returns.
 
-## Row Context
+## Row Context (`row="true"`)
 
-Row context is used for row-triggered table QActions and timer row patterns.
+Setting `row="true"` on `<QAction>` ([`Protocol.QActions.QAction-row`](https://docs.dataminer.services/develop/schemadoc/Protocol/Protocol.QActions.QAction-row.html)) executes the QAction when a row of a table has changed and exposes row context to the script:
 
-Available row context includes:
+- [`protocol.RowKey()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.RowKey.html): Retrieves the primary key of the row that triggered the QAction (**always use `RowKey()` instead of `RowIndex()`**).
+- [`protocol.NewRow()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.NewRow.html) and [`protocol.OldRow()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.OldRow.html): Retrieve an `object[]` of 7-element cell-detail arrays (`[value, timestamp, user, displayString, displayState, ms, TBD]`) for changed cells (`null` for unchanged cells) and previous cell-detail arrays before the row update — **not** a method to create/insert a row (use `AddRow` / `SetRow` / `FillArray`) and **not** the flat row value array returned by `protocol.GetRow(tablePid, rowKey)`.
+- [`protocol.RowRTT()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.RowRTT.html) and [`protocol.RowPingTimestamp()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.RowPingTimestamp.html): Available when `row="true"` is combined with `options="group"` on a multithreaded timer group response QAction.
+- [`protocol.RowIndex()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.RowIndex.html): Retrieves the 1-based row position of the triggering row. **Do not use anymore — use `protocol.RowKey()` instead** (official `SLProtocol.RowIndex` API remarks state: *"Note that this method should not be used. Using RowKey instead is highly recommended."*).
 
-- Row index.
-- Primary key.
-- Previous row values.
-- New row values.
+### Valid Trigger Targets with `row="true"`
 
-Use row context only when the triggering/polling pattern supports it and row-specific behavior is required.
+1. **Table write column parameter ID** (`triggers="<writeColumnPid>" row="true"`):
+   - Standard pattern when an operator or automation modifies an editable cell or clicks a button in a table row (HTTP, serial, virtual, or SNMP).
+   - Without `row="true"`, `protocol.RowKey()` is empty when the write column triggers the QAction.
+2. **Table read column parameter ID** (`triggers="<readColumnPid>" row="true"`, DataMiner 9.5.1+ per [QAction execution](https://docs.dataminer.services/develop/devguide/Connector/LogicQActionsExecution.html)):
+   - Executes when a read column cell value changes in a row.
+   - **CRITICAL Deadlock Hazard**: When tables are filled via QActions and a `<QAction row="true">` triggers on a read column parameter, the executed QAction **must never** attempt to edit that **same table** (`FillArray`, `FillArrayWithColumn`, `SetRow`, `DeleteRow`, etc.). Because the table is locked during the fill, attempting to edit the same table causes a **deadlock**. Compute derived column values inside the QAction that fills the table before calling `FillArray`, or trigger on a write column parameter instead.
+   - **Multiple read-column triggers**: When multiple values change in a row (for example via `SetRow`), multiple triggers can go off (one per read column trigger defined), each receiving the updated values via `protocol.NewRow()`.
+   - **`protocol.NewRow()` separate-run exceptions**: There are two exceptions where `protocol.NewRow()` will not have the up-to-date data in the initial run and will instead be triggered in a separate run of the QAction:
+     1. Default values (for merge results).
+     2. Deleted rows on a state column.
+3. **SNMP table parameter ID** (`triggers="<snmpTablePid>" row="true"`):
+   - Valid only for SNMP-polled tables (fires each time a row is updated during SNMP table polling).
+   - Adjusting `displayColumn` directly in a `row="true"` QAction triggered by an SNMP table is overwritten when the complete table is retrieved — use `<NamingFormat>` instead.
+   - Do **not** use `row="true"` with a table array PID on a QAction-filled (HTTP/serial/virtual) table.
+4. **Multithreaded timer group ID** (`options="group" triggers="<groupId>" row="true"`, per [Multithreaded timers](https://docs.dataminer.services/develop/devguide/Connector/AdvancedMultithreadedTimers.html)):
+   - The response QAction triggers on the poll group referenced in the multithreaded timer's `<Content><Group>` and executes per polled row.
+   - QActions referenced through the timer's `qactionBefore:<id>` or `qactionAfter:<id>` options are not triggered via `triggers`; the timer executes them per row.
+
+### When NOT to Use `row="true"`
+
+- Never set `row="true"` on a `<QAction>` triggered by a standalone parameter (such as an HTTP response body/status parameter, `afterStartup` dummy parameter, standalone write parameter, or a table `<TableName>_ContextMenu` write parameter, which is a standalone `<Type>write</Type>` parameter outside `<ArrayOptions>`).
+- Never set `row="true"` on a QAction-filled table's array parameter ID (`<Type>array</Type>`).
 
 ## Compilation And DLLs
 
@@ -139,6 +160,7 @@ Queued QActions execute asynchronously.
 
 - Batch table updates where possible.
 - Avoid clearing entire tables when selective row removal or fill-array behavior is sufficient.
+- **Never edit the same QAction-filled table from a read-column `row="true"` QAction**: If a QAction fills a table (`FillArray`, `SetRow`, etc.) and another `<QAction row="true">` triggers on a read column of that table, the triggered QAction must not call `FillArray`, `FillArrayWithColumn`, `SetRow`, or `DeleteRow` on that same table because the table lock is already held and will deadlock.
 - For DCF-generating tables, avoid frequent updates and direct table-change QActions because interface creation is asynchronous and can cause deadlocks or stale reads.
 - Fill display-key and identity columns before alarm-capable or trended values.
 

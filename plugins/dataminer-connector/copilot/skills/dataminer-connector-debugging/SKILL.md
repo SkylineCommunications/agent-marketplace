@@ -4,21 +4,22 @@ description: Read-only DataMiner connector runtime investigation and performance
 argument-hint: 'Describe the connector symptom: e.g. "RTE with pending calls", "SNMP table is slow", "smart-serial server queue grows", or "QAction is not receiving data"'
 license: LicenseRef-Skyline-Agent-Marketplace
 metadata:
-  updated: 2026-09-16
-  version: 1.0
+  updated: 2026-12-01
+  version: 1.1
 ---
 
 ## Changelog
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.1 | 2026-12-01 | Absorbed symptom-by-symptom checklists (including `<QAction row="true">` and read-column same-table deadlock diagnostics) and disposable-copy read-only assessment rules into this skill for single-agent `dataminer-connector` ownership. |
 | 1.0 | 2026-09-16 | Initial runtime investigation, SNMP performance, smart-serial, Swarming, TLS, and evidence-routing guidance. |
 
 # DataMiner Connector Debugging
 
-Use this skill for read-only diagnosis of an existing connector when the symptom is runtime behavior, missing data, slow polling, a protocol-thread RTE, a growing communication queue, or an environment-dependent failure. Load `dataminer-connector-core`, `dataminer-connector-validation`, and the relevant communication skill alongside this one.
+Use this skill for read-only diagnosis of an existing connector when the symptom is runtime behavior, missing data, slow polling, a protocol-thread RTE, a growing communication queue, or an environment-dependent failure. Load `dataminer-connector-core`, `dataminer-connector-validation`, `dataminer-connector-qaction`, and the relevant communication or `dataminer-connector-dcf` skill alongside this one.
 
-This skill does not authorize code, XML, deployment, certificate, or logging-level changes. A diagnosis must identify the evidence and the owner of the next change.
+Apply `dataminer-manifest/references/read-only-assessment.md` before diagnostics or coordination: read source in place, run potentially writing diagnostics (`dotnet build`, `dataminer-validator`) only in a disposable copy with an external output directory, and write coordination only to explicitly supplied external paths. This skill does not authorize code, XML, deployment, certificate, or logging-level changes; present diagnosis and recommended fixes first and wait for user approval before transitioning to a `BUGFIX`.
 
 ## First classify the failure
 
@@ -53,6 +54,27 @@ Do not call a device or environment problem a connector defect without evidence 
 - [Connecting to an element using Stream Viewer](https://aka.dataminer.services/Connecting_to_an_element_using_Stream_Viewer)
 - [DIS Inject](https://aka.dataminer.services/dis-inject-tool-window)
 - [DataMiner logging](https://aka.dataminer.services/data-miner-logging)
+
+## Common symptom checklists
+
+### Table not populating
+- Table parameter exists with valid `<ArrayOptions>`, `idx` sequence, column `<Param>` definitions, and `<Measurement>` column options.
+- Table is in a `<Type>poll</Type>` group assigned to an active, unblocked `<Timer>` (for HTTP: `<Content><Session>N</Session></Content>`, never `poll action`; for SNMP: valid column OIDs and no `multipleGet="true"` on the table group).
+- For QAction-filled tables: QAction `triggers` matches the response parameter PID, and `FillArray` column order matches `ArrayOptions` `idx` order.
+
+### Parameter not updating
+- Parameter is in a poll group scheduled by an active, unblocked timer on the expected `connection` ID (`0` main, `1` first advanced).
+- SNMP OID or HTTP session/response PID linkage is valid and reachable.
+
+### QAction not triggering or hanging
+- `<QAction>` XML entry exists with `encoding="csharp"`, valid `id` and `triggers` (or group trigger → action → `run actions` chain), and compiling `.cs` project.
+- If the QAction triggers on a table column (write or read) or calls `protocol.RowKey()`, `protocol.NewRow()`, or `protocol.OldRow()` (replace deprecated `RowIndex()` with `RowKey()`), verify `row="true"` is set on `<QAction>` (`Protocol.QActions.QAction-row`); without `row="true"`, `RowKey()` is empty at runtime.
+- Verify `row="true"` is **not** set on standalone triggers (HTTP response body/status, `afterStartup`, `<TableName>_ContextMenu` write param) or on a QAction-filled table's array PID.
+- If an element deadlocks during table updates, check whether a `<QAction row="true">` triggered by a **read column** of a QAction-filled table edits that **same table** (`FillArray`, `FillArrayWithColumn`, `SetRow`, `DeleteRow`) while the table lock is held.
+- Check QAction C# for missing `try/catch` (swallowed exceptions), mismatched parameter IDs, missing `CultureInfo.InvariantCulture`, or unhandled null/empty responses.
+
+### Build failures
+- If source consumes generated helper members affected by recent XML changes, verify `QAction_Helper` is current; check `dotnet restore`, `.csproj` `ProjectReference`s, C# 7.3 / `net48` compliance, and `using` directives inside `namespace` across secondary `.cs` files (`CS1529`/`SA1200`).
 
 ## RTE and pending-call diagnosis
 
@@ -102,4 +124,4 @@ Report:
 
 ## Run coordination
 
-If a manifest path or log directory is provided, load `dataminer-manifest` and `dataminer-logging`, update only the investigator-owned entry, and append structured events. Skip silently when neither is provided.
+If an external manifest path or log directory is provided, load `dataminer-manifest` and `dataminer-logging` and record structured diagnostic events outside the reviewed repository. Skip silently when neither is provided.

@@ -236,6 +236,7 @@ This finding fires in bulk for table connectors with many numeric columns — **
 When the validator reports **"Missing 'Units' tag for 'number' Param with ID 'X'"**, a displayed `number` parameter has neither a `<Display><Units>` element nor a `2.9.7` suppression. **ALWAYS resolve — never leave unresolved.**
 
 **Decision tree**:
+- If the parameter uses `options="date"`, `options="datetime"`, `options="datetime:minute"`, `options="time"`, `options="time:minute"`, or `options="time:hour"` → **never** add `<Units>`; suppress 2.9.7 with reason `Date/time formatted parameter, no unit applicable`.
 - If a recognized physical or standard unit applies → add `<Display><Units>X</Units></Display>`.
 - If no meaningful unit applies (counter, index, identifier, ratio, hop count, error code, etc.) → suppress 2.9.7 by wrapping `<Display>`.
 

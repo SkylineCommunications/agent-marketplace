@@ -300,3 +300,86 @@ When `<NamingFormat>` references **multiple SNMP column PIDs** (e.g., `,3003,300
 ```
 
 > **Key distinction**: SNMP columns (with `<SNMP><OID>`) → `type="snmp"`. The displaykey column (no `<SNMP><OID>`) → `type="displaykey"`. Never mix these — putting `type="displaykey"` on an SNMP column is always wrong.
+
+---
+
+## NamingFormat Runtime Evaluation: Literals, Foreign Keys, and Optional Segments
+
+`SLElement` evaluates `<NamingFormat>` as a **static token-by-token concatenation** (using the first character as the token delimiter). Understanding how literals and foreign-key references resolve at runtime prevents broken display keys, blank Alarm Console descriptions, and dangling separators:
+
+1. **Literal tokens always render unconditionally.**
+   In `<NamingFormat>,15601,:,15620, / ,15653,:,10002</NamingFormat>`, `,` is the delimiter; `15601`, `15620`, `15653`, and `10002` are column PIDs; `:` and ` / ` are static literals. DataMiner never elides surrounding literals when referenced columns are empty: on every row where `15653` and `10002` are empty, the display key ends with literal `" / :"`.
+
+2. **Prefer local label columns over subset or optional foreign-key joins.**
+   `<NamingFormat>` can reference columns from a parent table linked via `options=";foreignkey=<parentTablePid>"` (paired with a `<Relation>`). This works well when **every** child row is guaranteed to match an existing parent row (for example, pulling a parent custom name). **Never** replace a populated local label column (such as a service or interface name carried directly in an alarm/trap row) with a parent-table column when the parent table only monitors a subset of entities or populates asynchronously. Any child row whose FK is empty or unmatched renders a blank label (for example, `101:` instead of `101:Service A`), making `<Monitored>true</Monitored>` alarm rows unidentifiable in the DataMiner Alarm Console and breaking display-key filtering.
+
+3. **Use a QAction-formatted `type="retrieved"` column for optional or mutually exclusive segments — NEVER write to `type="displaykey"`.**
+   - ❌ **Wrong — appending optional/polymorphic FK segments with literal separators in `<NamingFormat>`**: `<NamingFormat>,15601,:,15620, / ,15632,:,15633, / ,15653,:,10002</NamingFormat>` pollutes every non-OTT row with trailing `" / :"`.
+   - ❌ **Wrong — writing to the `type="displaykey"` column from a QAction**: `SLElement` owns and recomputes `type="displaykey"` columns automatically; setting a `displaykey` column in `SetRow`, `FillArray`, `SetColumns`, or row wrappers is unsupported and overwritten at runtime.
+   - ✅ **Correct — format a `type="retrieved"` string column in the QAction**: store the optional suffix (including its separator, such as `" / {channelId}:{channelName}"`, or `""` when not applicable) in a normal `type="retrieved"` `<Interprete><Type>string</Type></Interprete>` column and reference that PID directly in `<NamingFormat>` without hardcoded surrounding literals:
+
+```xml
+<Param id="15599" trending="false">
+  <Name>contentAlarmsDisplayKey</Name>
+  <Description>Display Key (Content Alarms)</Description>
+  <Information>
+    <Subtext>User-friendly description of the content alarm row.</Subtext>
+  </Information>
+  <Type>read</Type>
+  <Interprete>
+    <RawType>other</RawType>
+    <Type>string</Type>
+    <LengthType>next param</LengthType>
+  </Interprete>
+  <Display><RTDisplay>true</RTDisplay></Display>
+  <Measurement><Type>string</Type></Measurement>
+</Param>
+<Param id="15600" trending="false">
+  <Name>contentAlarms</Name>
+  <Description>Content Alarms</Description>
+  <Information>
+    <Subtext>Active content alarms reported by the probe.</Subtext>
+  </Information>
+  <Type>array</Type>
+  <ArrayOptions index="0">
+    <NamingFormat>,15601,:,15620, / ,15632,:,15633,15654</NamingFormat>
+    <ColumnOption idx="0" pid="15601" type="retrieved" />
+    <ColumnOption idx="1" pid="15620" type="retrieved" />
+    <ColumnOption idx="2" pid="15632" type="retrieved" />
+    <ColumnOption idx="3" pid="15633" type="retrieved" />
+    <ColumnOption idx="4" pid="15653" type="retrieved" options=";save;foreignkey=10000" />
+    <ColumnOption idx="5" pid="15654" type="retrieved" />
+    <ColumnOption idx="6" pid="15599" type="displaykey" />
+  </ArrayOptions>
+  <Display>
+    <RTDisplay>true</RTDisplay>
+    <Positions>
+      <Position>
+        <Page>Content Alarms</Page>
+        <Row>0</Row>
+        <Column>0</Column>
+      </Position>
+    </Positions>
+  </Display>
+  <Measurement>
+    <Type options="tab=columns:15601|0-15653|4-15620|1-15599|6-15632|2-15633|3-15654|5,lines:25,width:0-0-180-260-80-140-0,sort:STRING-STRING-STRING-STRING-INT-STRING-STRING,filter:true">table</Type>
+  </Measurement>
+</Param>
+<Param id="15654" trending="false">
+  <Name>contentAlarmsOttContext</Name>
+  <Description>OTT Context (Content Alarms)</Description>
+  <Information>
+    <Subtext>Optional OTT channel suffix appended to the display key when the alarm targets an OTT channel.</Subtext>
+  </Information>
+  <Type>read</Type>
+  <Interprete>
+    <RawType>other</RawType>
+    <Type>string</Type>
+    <LengthType>next param</LengthType>
+  </Interprete>
+  <Display><RTDisplay>true</RTDisplay></Display>
+  <Measurement><Type>string</Type></Measurement>
+</Param>
+```
+
+Here, column `15654` (`contentAlarmsOttContext`, hidden with width `0`) is set by the QAction to `" / " + ottChannelId + ":" + ottChannelName` when `15653` resolves to an OTT channel, and `""` otherwise — keeping non-OTT display keys clean while preserving OTT identification in `<NamingFormat>`.

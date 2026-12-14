@@ -76,7 +76,9 @@ For a parameter that is excluded from alarming (static info, write, dummy, hidde
 
 ## Units Decision (2.9.7)
 
-For **every** `<Measurement><Type>number</Type></Measurement>` parameter, do exactly one of:
+For **every** `<Measurement><Type>number</Type></Measurement>` parameter, do exactly one of the options below.
+
+**Exception — date, datetime, and time**: parameters with `options="date"`, `options="datetime"`, `options="datetime:minute"`, `options="time"`, `options="time:minute"`, or `options="time:hour"` **NEVER** get `<Display><Units>` (DataMiner formats these values itself). Do not add a unit. If the validator still reports 2.9.7 for such a parameter, suppress it with reason `Date/time formatted parameter, no unit applicable`.
 
 - **Add units** via `<Display><Units>` when a recognized physical/engineering unit applies: `%`, `dBm`, `dB`, `bps`, `Kbps`, `Mbps`, `Gbps`, `Bps`, `KBps`, `MBps`, `ms`, `s`, `MHz`, `GHz`, `GB`, `MB`, `KB`, `W`, `°C`, `V`, `A`, `Packets`, `Octets`. **Packet/frame counters** (Rx Packets, Tx Packets, Rx Frames, Tx Frames) use `Packets`. **Byte/octet counters** use `Octets`. **Bit-rate params** use `bps`/`Kbps`/etc.
 - **Suppress 2.9.7** when the number is dimensionless (index, count, ID, sequence number, ratio, priority, hop count, retry count, slot number, error code, VLAN ID, port number, uptime ticks, session count, or any plain counter/identifier not tied to a measurement unit):
@@ -487,10 +489,10 @@ Every displayed parameter (`<RTDisplay>true</RTDisplay>`) must have a `<Measurem
 | `string` | `string` |
 | Boolean 2-state enum (Enable/Disable, On/Off, True/False, Up/Down) | `togglebutton` |
 | Enum with 3+ values (`double` + discreets) | `discreet` |
-| OLE Automation date | `number` with `options="date"` |
+| OLE Automation date (`<Decimals>8</Decimals>` required in `Interprete` and `Display`) | `number` with `options="date"` |
 | Elapsed time, duration, uptime, remaining run time, or timeout (seconds) | `number` with `options="time"` |
 | Seconds since midnight | `number` with `options="time"` |
-| Combined date+time | `number` with `options="datetime"` |
+| Combined date+time (`<Decimals>8</Decimals>` required in `Interprete` and `Display`) | `number` with `options="datetime"` |
 
 **`togglebutton` vs `discreet`**: When a parameter has **exactly 2 discrete states** with boolean semantics, **always use `togglebutton`** — `discreet` on a 2-state boolean triggers a MINOR validator recommendation. Use `discreet` only for 3 or more distinct values. This includes any SNMP `TruthValue` / `INTEGER {true(1), false(2)}`.
 
@@ -533,6 +535,39 @@ When creating parameters that represent pre-known values (enumerations, states, 
 <Measurement><Type options="datetime">number</Type></Measurement>
 ```
 
+**Date / DateTime precision (`options="date"`, `options="datetime"`, `options="datetime:minute"` — `<Decimals>8</Decimals>` REQUIRED)**:
+Whenever a parameter (standalone `read`, standalone `write`, or table column) uses `options="date"`, `options="datetime"`, or `options="datetime:minute"` on `<Measurement><Type>number</Type></Measurement>`, you **MUST** set `<Decimals>8</Decimals>` in **both** `<Interprete>` and `<Display>` (per [`Protocol.Params.Param.Measurement.Type@options`](https://docs.dataminer.services/develop/schemadoc/Protocol/Protocol.Params.Param.Measurement.Type-options.html#options-for-measurement-type-number) and [`DateTime picker`](https://docs.dataminer.services/develop/devguide/Connector/UIComponentsDateTimePicker.html)):
+
+```xml
+<Param id="240" trending="false">
+  <Name>lastPolledTime</Name>
+  <Description>Last Polled Time</Description>
+  <Information>
+    <Subtext>Timestamp of the most recent successful poll.</Subtext>
+  </Information>
+  <Type>read</Type>
+  <Interprete>
+    <RawType>numeric text</RawType>
+    <Type>double</Type>
+    <LengthType>next param</LengthType>
+    <Decimals>8</Decimals>
+  </Interprete>
+  <Display>
+    <RTDisplay>true</RTDisplay>
+    <Decimals>8</Decimals>
+    <Positions>
+      <Position><Page>General</Page><Row>2</Row><Column>0</Column></Position>
+    </Positions>
+  </Display>
+  <Measurement>
+    <Type options="datetime">number</Type>
+  </Measurement>
+</Param>
+```
+
+- **Why 8 decimals are required**: DataMiner stores `date` and `datetime` values internally as OLE Automation dates (`double` indicating the number of days elapsed since midnight `1899-12-30`, converted in C# via `DateTime.FromOADate(x)` and `d.ToOADate()`). Because `Interprete/Decimals` defaults to 6 decimals (`10^-6` days ≈ `0.0864` seconds), omitting `<Decimals>8</Decimals>` in `Interprete` and `Display` causes rounding errors on seconds.
+- **No `<Display><Units>` tag**: Do **not** add `<Display><Units>` on parameters with `options="date"`, `options="time"`, or `options="datetime"` — DataMiner formats the date/time and unit automatically.
+
 **Duration / Time formatting (`options="time"`)**: Whenever a numeric parameter represents an elapsed duration, uptime, remaining battery run time, counter, or timeout in seconds, always specify `options="time"` on `<Measurement><Type>number</Type></Measurement>`. DataMiner automatically converts and displays the raw seconds value into a human-readable `hh:mm:ss` (or `d hh:mm:ss`) format in the UI. Omitting this leaves raw integer second values that are difficult for operators to read.
 
 ### Measurement Type `options` Reference
@@ -546,9 +581,9 @@ Valid values for the `options` attribute on `<Param><Measurement><Type options="
 | `string` | `tab` | Sets tab distance (text start position in the box). |
 | `string` | `fixedfont` | Fixed-width font for display. |
 | `string` | `number` | Restricts input to numeric characters only. |
-| `number` | `time` / `time:minute` / `time:hour` | Display as duration (value = total seconds / minutes / hours). |
-| `number` | `date` | Display as date (OLE Automation date). |
-| `number` | `datetime` / `datetime:minute` | Display as date+time (OLE Automation date); `:minute` omits seconds. |
+| `number` | `time` / `time:minute` / `time:hour` | Display as duration (value = total seconds / minutes / hours). Do not combine with `<Display><Units>`. |
+| `number` | `date` | Display as date (OLE Automation date). **Requires `<Decimals>8</Decimals>` in both `<Interprete>` and `<Display>`**; do not combine with `<Display><Units>`. |
+| `number` | `datetime` / `datetime:minute` | Display as date+time (OLE Automation date); `:minute` omits seconds. **Requires `<Decimals>8</Decimals>` in both `<Interprete>` and `<Display>`**; do not combine with `<Display><Units>`. |
 | `analog` | `hscroll` | Stretches the analog parameter vertically. |
 | `table` | `tab=columns:...,lines:...,width:...,sort:...,filter:...` | Configure table layout: column order, line count, widths, sort types, filter toggle. |
 | `matrix` | `matrix=inputs,outputs,COMin,COMax,CIMin,CIMax[,pages][,noDisconnectsInBackup]` | Configure matrix dimensions and behavior. |

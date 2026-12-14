@@ -1,0 +1,84 @@
+"""Preview what the connector script retrieves and would send to the Edge Node.
+
+Run from the ConnectorScript_1 folder:
+
+    python tools/preview.py --item-id=42            # live API call; the push is captured, not sent
+    python tools/preview.py --item-id=42 --fixture  # use tests/fixtures instead of the API
+    python tools/preview.py --item-id=42 --send     # really POST to the local Edge Node (needs EDGE_RUN_SECRET)
+"""
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from run import main as script  # noqa: E402
+from tests.payload_rules import find_payload_problems  # noqa: E402
+
+FIXTURES = PROJECT_ROOT / "tests" / "fixtures"
+SHOWN_ROWS = 3
+
+
+def heading(text):
+    print(f"\n=== {text} ===")
+
+
+def show(data):
+    print(json.dumps(data, indent=2))
+
+
+def load_fixture(name):
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--fixture", action="store_true", help="use the saved fixtures instead of calling the API")
+    parser.add_argument("--send", action="store_true", help="really send the payload to the Edge Node")
+    options, script_arguments = parser.parse_known_args()
+    input_data = script.parse_input(script_arguments)
+
+    raw = load_fixture("status_response.json") if options.fixture else script.collect(input_data)
+    heading("Raw status response")
+    show(raw)
+
+    raw_items = load_fixture("items_response.json") if options.fixture else script.collect_items(input_data)
+    heading(f"Raw items response ({len(raw_items)} rows, first {SHOWN_ROWS} shown)")
+    show(raw_items[:SHOWN_ROWS])
+
+    payload = script.transform(raw)
+    items = script.transform_items(raw_items)
+    if items:
+        payload[script.ITEMS_TABLE] = items
+    heading(f"Payload for the Edge Node (tables shortened to {SHOWN_ROWS} rows)")
+    show({k: v[:SHOWN_ROWS] if isinstance(v, list) else v for k, v in payload.items()})
+
+    heading("Payload checks")
+    problems = find_payload_problems(payload)
+    print("No problems found." if not problems else "\n".join(problems))
+
+    if options.send:
+        heading("Sending to the Edge Node")
+        script.push_data_to_edge_node(payload)
+        print("Sent.")
+        return
+
+    heading("Request that would be sent (not sent)")
+    with patch.dict(os.environ, {"EDGE_RUN_SECRET": "<run-secret>"}), \
+            patch("run.main.urllib.request.urlopen") as urlopen:
+        urlopen.return_value = MagicMock()
+        urlopen.return_value.__enter__.return_value.status = 202
+        script.push_data_to_edge_node(payload)
+    request = urlopen.call_args.args[0]
+    print(request.get_method(), request.full_url)
+    print("Headers:", dict(request.header_items()))
+    print("Timeout:", urlopen.call_args.kwargs["timeout"])
+    print("Body size:", len(request.data), "bytes")
+
+
+if __name__ == "__main__":
+    main()

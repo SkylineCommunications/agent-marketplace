@@ -140,9 +140,13 @@ Dynamic units allow DataMiner to adjust numeric display units for readability. U
 - Primary keys identify rows and should be stable, small, unique, and free of leading/trailing whitespace.
 - Display keys are needed when primary keys are not user-friendly.
 - Display keys must be unique per row and are tracked by `SLElement`.
-- A `displaykey` column is automatically filled by `SLElement`; do not set it manually.
+- `SLElement` evaluates `<NamingFormat>` as a static token-by-token concatenation (using the first character as the delimiter): numeric tokens matching a local or foreign-key-linked column PID resolve to that cell's display value, and all other tokens render verbatim as literal text.
+- Literal tokens in `<NamingFormat>` (such as ` / ` or `:`) are unconditional and are never omitted when adjacent local or foreign-key columns are empty or uninitialized; empty optional segments leave dangling literal separators (for example, ` / :`).
+- Cross-table column PIDs in `<NamingFormat>` resolve through the table's foreign-key column (`;foreignkey=<parentTablePid>`). When the foreign key is empty, malformed, or points to no existing row in the parent table, the parent column resolves to an empty string even if the child row carries a local label column.
+- A `displaykey` column is automatically filled and recomputed by `SLElement` (including when linked foreign-key target cells change); never write to a `type="displaykey"` column manually from QAction code (`SetRow`, `FillArray`, `SetColumns`, or row wrappers) to implement conditional display keys. When a display key needs optional or mutually exclusive segments, format a normal `type="retrieved"` string column in a QAction and reference that column's PID in `<NamingFormat>`.
 - Display-key columns do not support alarming or trending.
 - Foreign-key values link rows across tables for relations, topology, tree controls, and DVE export patterns.
+- Populate composite foreign-key values all-or-nothing in QActions: when any component of the target primary key is unresolved, whitespace, or an exception sentinel (such as `-9999`), write `String.Empty` instead of partial keys like `.1` or `100.4.-9999`.
 - Do not put multiple foreign links on one column; use one link column per relationship.
 - Avoid foreign keys on logger-table columns unless the logger-table design specifically requires it.
 - Internal tables that are never displayed or externally consumed should avoid being loaded into `SLElement`.

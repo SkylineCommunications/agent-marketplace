@@ -1,39 +1,49 @@
 {
-  "manifestVersion": "0.3.0",
+  "manifestVersion": "0.5.0",
   "marketplace": "skyline-agent-marketplace",
   "sourceRepository": "SkylineCommunications/.github-private",
-  "sourceCommitSha": "93862f2fc46a1f9bc350494d1c274dbb2377d251",
-  "builtAtUtc": "2026-11-17T15:48:17.5546075+00:00",
+  "sourceCommitSha": "34b8388e4ea3fc487648c6fabab693c1dcfb5915",
+  "builtAtUtc": "2026-12-14T08:13:05.8892211+00:00",
   "publisherToolVersion": "1.0.0.0",
   "plugins": [
     {
       "id": "dataminer-apps",
-      "version": "0.2.0",
+      "version": "1.0.0",
       "path": "plugins/dataminer-apps",
       "rootAgents": [
-        "dataminer-app"
+        "dataminer-apps"
       ],
       "agents": [
-        "dataminer-app"
+        "dataminer-apps"
       ],
       "skills": [
-        "dataminer-apps-scaffolder",
-        "dataminer-apps-e2e-testing",
-        "dataminer-apps-frontend",
-        "dataminer-api",
-        "dataminer-data-discovery",
-        "dataminer-execute-query",
-        "dataminer-execute-automation-script",
         "dataminer-apps-actions",
-        "dataminer-headless-ias",
-        "dataminer-apps-debug-issues"
+        "dataminer-apps-api",
+        "dataminer-apps-api-legacy",
+        "dataminer-apps-automation",
+        "dataminer-apps-build",
+        "dataminer-apps-debug",
+        "dataminer-apps-design",
+        "dataminer-apps-design-legacy",
+        "dataminer-apps-discovery",
+        "dataminer-apps-ias",
+        "dataminer-apps-inspect",
+        "dataminer-apps-migrate",
+        "dataminer-apps-new",
+        "dataminer-apps-new-legacy",
+        "dataminer-apps-prepare",
+        "dataminer-apps-publish",
+        "dataminer-apps-query",
+        "dataminer-apps-query-legacy",
+        "dataminer-apps-testing",
+        "dataminer-apps-testing-legacy"
       ],
       "instructions": null,
-      "fingerprint": "57b08c728c32b3610877d20eceafb44475883a193acb7cc743b8d6d527e5ef13"
+      "fingerprint": "6d57d1321b00b4ea2accad20de97aa36c91f845684045a33b37a52b370b3f1fe"
     },
     {
       "id": "dataminer-automation",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "path": "plugins/dataminer-automation",
       "rootAgents": [
         "dataminer-automation"
@@ -54,7 +64,7 @@
         "dataminer-automation-xml",
         "dataminer-dis",
         "dataminer-github-example-finder",
-        "dataminer-gqi-ad-hoc-data-source",
+        "dataminer-automation-gqi-ad-hoc-data-source",
         "dataminer-automation-interactive",
         "dataminer-logging",
         "dataminer-manifest",
@@ -63,41 +73,34 @@
         "dataminer-sdk",
         "dataminer-automation-srm",
         "dataminer-automation-user-defined-api",
-        "dataminer-api",
+        "dataminer-apps-api-legacy",
         "dataminer-catalog-hygiene",
-        "dataminer-data-discovery",
-        "dataminer-dmprotocol-packaging",
-        "dataminer-execute-automation-script",
-        "dataminer-execute-query",
-        "dataminer-headless-ias",
+        "dataminer-apps-discovery",
+        "dataminer-connector-dmprotocol-packaging",
+        "dataminer-apps-automation",
+        "dataminer-apps-query-legacy",
+        "dataminer-apps-ias",
         "dataminer-idms",
         "dataminer-qaops",
         "dataminer-qaops-integration-testing",
         "dataminer-qaops-simulators",
         "dataminer-qaops-test-runs",
-        "project-type-identification"
+        "project-type-identification",
+        "dataminer-apps-api",
+        "dataminer-apps-query"
       ],
       "instructions": null,
-      "fingerprint": "4e664c55ae0abe3f472bb300e0b0ef278319105d923c002bfd72d36290cb064e"
+      "fingerprint": "4fb4cacde9d569c7ab4c1483d9d0e74db3476862e3800ea57d35d23e0e6c1193"
     },
     {
       "id": "dataminer-connector",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "path": "plugins/dataminer-connector",
       "rootAgents": [
         "dataminer-connector"
       ],
       "agents": [
-        "dataminer-connector",
-        "dataminer-connector-scaffolder",
-        "dataminer-connector-xml-author",
-        "dataminer-connector-qaction-writer",
-        "dataminer-connector-validator",
-        "dataminer-connector-reviewer",
-        "dataminer-connector-test-writer",
-        "dataminer-connector-investigator",
-        "dataminer-connector-help-writer",
-        "dataminer-connector-simulation-generator"
+        "dataminer-connector"
       ],
       "skills": [
         "dataminer-connector-core",
@@ -119,13 +122,14 @@
         "dataminer-qaops-integration-testing",
         "dataminer-sdk",
         "dataminer-connector-toon-simulation",
-        "dataminer-unit-testing",
+        "dataminer-connector-script-solution",
+        "dataminer-connector-unit-testing",
         "dataminer-connector-validation",
         "dataminer-connector-validation-gates",
         "dataminer-connector-xml-authoring",
         "dataminer-catalog-hygiene",
         "dataminer-connector-debugging",
-        "dataminer-dmprotocol-packaging",
+        "dataminer-connector-dmprotocol-packaging",
         "dataminer-idms",
         "dataminer-connector-polling-manager",
         "dataminer-qaops-simulators",
@@ -134,15 +138,15 @@
       ],
       "instructions": [
         {
-          "file": "dataminer-protocol-xml.instructions.md",
+          "file": "dataminer-connector-xml.instructions.md",
           "skill": "dataminer-connector-protocol-xml"
         },
         {
-          "file": "dataminer-qaction.instructions.md",
+          "file": "dataminer-connector-qaction.instructions.md",
           "skill": "dataminer-connector-qaction"
         }
       ],
-      "fingerprint": "341aec8a64da8c1c80f6bd35a6ed56d79026efcb79d25a22563d3209427627e1"
+      "fingerprint": "597ea462de866ac6b8b8648e9894239a78c209063626cfb3a96d5944249222fb"
     }
   ]
 }

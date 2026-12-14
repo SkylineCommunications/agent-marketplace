@@ -48,7 +48,7 @@ Not every DataMiner feature that is authored or deployed through the Automation 
 
 | Contract | Core shape | Route to |
 |---|---|---|
-| GQI ad hoc data source | Compiled `IGQIDataSource` library with columns and explicit pages | `dataminer-gqi-ad-hoc-data-source` |
+| GQI ad hoc data source | Compiled `IGQIDataSource` library with columns and explicit pages | `dataminer-automation-gqi-ad-hoc-data-source` |
 | SRM | Role/configuration-driven script or a version-matched typed callback | `dataminer-automation-srm` |
 | User-Defined API | `OnApiTrigger` with `ApiTriggerInput`/`ApiTriggerOutput` (legacy `Run` is a separate compatibility shape) | `dataminer-automation-user-defined-api` |
 | Node Recovery | `OnNodeRecoveryLocalStateChange` or `OnNodeRecoveryGlobalStateChange` callback | `dataminer-automation-node-recovery` |
@@ -182,7 +182,7 @@ Use this table to decide which skill(s) to load for a task.
 | Write or edit the `DMSScript` XML (params, memory, dummies, options, Exe) | `dataminer-automation-xml` |
 | Write or modify the C# Engine (`IEngine`) logic | `dataminer-automation-scripting` |
 | Build an interactive UI (wizards, forms, dashboards) | `dataminer-automation-interactive` |
-| Implement a GQI ad hoc data source | `dataminer-gqi-ad-hoc-data-source` |
+| Implement a GQI ad hoc data source | `dataminer-automation-gqi-ad-hoc-data-source` |
 | Implement an SRM role, orchestration, profile/lifecycle, or callback script | `dataminer-automation-srm` |
 | Implement a User-Defined API endpoint | `dataminer-automation-user-defined-api` |
 | Implement a Node Recovery state-change script | `dataminer-automation-node-recovery` |

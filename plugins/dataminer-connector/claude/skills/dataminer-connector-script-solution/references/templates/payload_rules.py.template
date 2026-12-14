@@ -1,0 +1,72 @@
+"""Checks a payload against the rules of the Edge Node and the Data API."""
+import json
+
+MAX_PAYLOAD_BYTES = 1024 * 1024
+
+
+def find_payload_problems(data):
+    """Return a list of problems; an empty list means the payload is valid."""
+    if not isinstance(data, dict) or not data:
+        return ["The payload must be a non-empty JSON object."]
+
+    try:
+        encoded = json.dumps(data, allow_nan=False).encode("utf-8")
+    except (TypeError, ValueError) as error:
+        return [f"The payload is not valid JSON: {error}"]
+
+    problems = []
+    if len(encoded) > MAX_PAYLOAD_BYTES:
+        problems.append(
+            f"The payload is {len(encoded)} bytes; the limit is {MAX_PAYLOAD_BYTES}."
+        )
+
+    for key, value in data.items():
+        location = f"$.{key}"
+        if not key.strip():
+            problems.append(f"{location}: empty key.")
+        if isinstance(value, bool):
+            problems.append(f"{location}: boolean; it arrives as the text 'True' or 'False'.")
+        elif value is None:
+            problems.append(f"{location}: null value; the parameter keeps its previous value.")
+        elif isinstance(value, list):
+            _check_table(key, value, problems)
+        elif not isinstance(value, (str, int, float)):
+            problems.append(f"{location}: nested objects are not expected in this connector.")
+    return problems
+
+
+def _check_table(name, rows, problems):
+    location = f"$.{name}"
+    if not rows:
+        problems.append(f"{location}: empty array; it is ignored and cannot clear the table.")
+        return
+
+    ids = []
+    columns = None
+    for index, row in enumerate(rows):
+        row_location = f"{location}[{index}]"
+        if not isinstance(row, dict):
+            problems.append(f"{row_location}: table rows must be objects.")
+            continue
+        if not row or list(row)[0] != "id":
+            problems.append(f"{row_location}: the first key must be 'id'.")
+        if columns is None:
+            columns = list(row)
+        elif list(row) != columns:
+            problems.append(f"{row_location}: columns differ from the first row.")
+        for key, value in row.items():
+            if isinstance(value, bool):
+                problems.append(f"{row_location}.{key}: boolean; it arrives as text.")
+            elif isinstance(value, (list, dict)):
+                problems.append(f"{row_location}.{key}: nested values are not expected.")
+        ids.append(row.get("id"))
+
+    filled = [
+        str(value).lower()
+        for value in ids
+        if isinstance(value, (str, int, float)) and not isinstance(value, bool) and value != ""
+    ]
+    if len(filled) != len(ids):
+        problems.append(f"{location}: every row needs a non-empty id.")
+    if len(filled) != len(set(filled)):
+        problems.append(f"{location}: duplicate id values; id is the primary key.")

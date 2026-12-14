@@ -4,8 +4,8 @@ description: 'Generate TOON-format simulation files from DataMiner connector pro
 argument-hint: 'Describe the simulation task: e.g. "generate simulation file for this SNMP connector" or "create HTTP simulation data from protocol.xml"'
 license: LicenseRef-Skyline-Agent-Marketplace
 metadata:
-  updated: 2026-10-07
-  version: 1.2
+  updated: 2026-12-01
+  version: 1.3
 ---
 
 # DataMiner TOON Simulation File Generation
@@ -14,12 +14,13 @@ metadata:
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.3 | 2026-12-01 | Consolidated multi-file C# deserialization DTO discovery (`QAction_*/**/*.cs`) and self-validation checklist into this skill for single-agent `dataminer-connector` ownership. |
 | 1.2 | 2026-10-07 | Updated paired agent reference to dataminer-connector-simulation-generator. |
 | 1.1 | 2026-09-11 | Added recognition of SecureCoding deserialization when inferring HTTP response models from QActions. |
 
 Generate `.toon` simulation files that define realistic mock data for every endpoint in a DataMiner connector. The output file is a standalone simulation definition designed for consumption by a dedicated simulator tool/process.
 
-> **Paired agent**: `dataminer-connector-simulation-generator` — owns the generation workflow. This skill owns the TOON encoding rules, simulation schema definitions, and data generation heuristics.
+> **Paired agent**: `dataminer-connector` — invokes this skill on explicit TOON simulation requests. Load `dataminer-connector-core` alongside this skill.
 
 ## Supported Connection Types
 
@@ -81,7 +82,7 @@ Then one or both protocol-specific sections follow:
 3. Cross-reference content PIDs to determine response shape:
    - If PID maps to a single read param → scalar JSON response
    - If PID maps to params parsed into a table → JSON array response
-4. **Inspect QAction C# code** for deserialization classes (see HTTP schema reference for details)
+4. **Inspect QAction C# code** across `QAction_*/**/*.cs` (including `QAction_1/Models/`, `QAction_1/Parsers/`, etc.) for deserialization patterns (`SecureNewtonsoftDeserialization.DeserializeObject<`, `JsonConvert.DeserializeObject<`, `JsonSerializer.Deserialize<`, `[JsonProperty]`, `[JsonPropertyName]`) and trace response-triggered QActions to their DTO models before falling back to parameter-name heuristics (see `references/simulation-schema-http.md`).
 
 ## Data Generation Quick Rules
 
@@ -107,3 +108,4 @@ See `references/data-generation-heuristics.md` for the complete lookup table.
 - Output MUST be valid TOON (per syntax primer rules)
 - `[N]` counts MUST match actual row counts
 - No trailing spaces on any line; no trailing newline at end of file
+- Do not include SNMP traps (polled GET endpoints only); before reporting completion, self-validate that every polled SNMP OID and HTTP session/connection in `protocol.xml` is present, all JSON bodies parse cleanly, and TOON quoting/2-space LF formatting pass strict decode. Report scalar/table/session/DTO counts and the output path.

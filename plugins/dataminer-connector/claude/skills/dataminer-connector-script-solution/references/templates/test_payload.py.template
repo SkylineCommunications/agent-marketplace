@@ -1,0 +1,175 @@
+import json
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from run.main import (
+    ITEMS_TABLE,
+    NOT_AVAILABLE,
+    NOT_AVAILABLE_SIGNED,
+    NOT_AVAILABLE_TEXT,
+    sentinel_for,
+    transform,
+    transform_items,
+)
+from tests.payload_rules import find_payload_problems
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+PROTOCOL_XML = Path(__file__).resolve().parents[2] / "protocol.xml"
+NS = {"p": "http://www.skyline.be/protocol"}
+
+
+def load_fixture(name):
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def protocol_param_names():
+    root = ET.parse(PROTOCOL_XML).getroot()
+    return {name.text for name in root.findall("p:Params/p:Param/p:Name", NS)}
+
+
+class TransformTests(unittest.TestCase):
+    def test_payload_matches_expected_file(self):
+        payload = transform(load_fixture("status_response.json"))
+
+        self.assertEqual(load_fixture("expected_payload.json"), payload)
+
+    def test_payload_follows_edge_node_rules(self):
+        payload = transform(load_fixture("status_response.json"))
+
+        self.assertEqual([], find_payload_problems(payload))
+
+    def test_payload_keys_match_protocol_params(self):
+        names = protocol_param_names()
+        payload = transform(load_fixture("status_response.json"))
+        payload[ITEMS_TABLE] = transform_items(load_fixture("items_response.json"))
+
+        self.assertEqual(set(), set(payload) - names)
+        for row in payload[ITEMS_TABLE]:
+            self.assertEqual(set(), set(row) - names)
+
+    def test_numeric_params_have_matching_na_exception(self):
+        root = ET.parse(PROTOCOL_XML).getroot()
+        numeric = [
+            param for param in root.findall("p:Params/p:Param", NS)
+            if param.findtext("p:Interprete/p:Type", namespaces=NS) == "double"
+        ]
+
+        self.assertTrue(numeric)
+        for param in numeric:
+            name = param.findtext("p:Name", namespaces=NS)
+            exception = param.find("p:Interprete/p:Exceptions/p:Exception", NS)
+            with self.subTest(param=name):
+                self.assertIsNotNone(exception)
+                self.assertEqual(sentinel_for(name), float(exception.get("value")))
+                self.assertEqual("N/A", exception.findtext("p:Display", namespaces=NS))
+
+    def test_unexpected_shape_fails_loudly(self):
+        with self.assertRaises(ValueError):
+            transform([])
+
+    def test_missing_values_become_not_available(self):
+        raw = load_fixture("status_response.json")
+        del raw["value"]
+        del raw["name"]
+
+        payload = transform(raw)
+
+        self.assertEqual(sentinel_for("Value"), payload["Value"])
+        self.assertEqual(NOT_AVAILABLE_TEXT, payload["Name"])
+        self.assertEqual([], find_payload_problems(payload))
+
+    def test_invalid_numbers_become_not_available_with_warning(self):
+        for bad in ("abc", "0?", "nan", True):
+            raw = load_fixture("status_response.json")
+            raw["value"] = bad
+            with self.subTest(value=bad), self.assertLogs("connector_script", level="WARNING"):
+                self.assertEqual(sentinel_for("Value"), transform(raw)["Value"])
+
+    def test_real_minus_one_is_kept(self):
+        raw = load_fixture("status_response.json")
+        raw["value"] = "-1"
+
+        self.assertEqual(-1.0, transform(raw)["Value"])
+
+    def test_sentinels(self):
+        self.assertEqual(NOT_AVAILABLE_SIGNED, sentinel_for("Value"))
+        self.assertEqual(NOT_AVAILABLE, sentinel_for("amount"))
+
+
+class ItemsTests(unittest.TestCase):
+    def test_rows_follow_edge_node_rules(self):
+        rows = transform_items(load_fixture("items_response.json"))
+
+        self.assertTrue(rows)
+        self.assertEqual([], find_payload_problems({ITEMS_TABLE: rows}))
+
+    def test_duplicate_row_is_skipped(self):
+        raw = load_fixture("items_response.json")
+        count = len(transform_items(raw))
+        raw.append(dict(raw[0]))
+
+        self.assertEqual(count, len(transform_items(raw)))
+
+    def test_empty_list_gives_no_rows(self):
+        self.assertEqual([], transform_items([]))
+
+    def test_rejects_unexpected_shape(self):
+        with self.assertRaises(ValueError):
+            transform_items({})
+
+    def test_rejects_missing_id(self):
+        raw = load_fixture("items_response.json")
+        del raw[0]["id"]
+
+        with self.assertRaises(ValueError):
+            transform_items(raw)
+
+    def test_invalid_cell_becomes_not_available_and_keeps_row(self):
+        raw = load_fixture("items_response.json")
+        count = len(transform_items(raw))
+        raw[0]["amount"] = "0?"
+        raw[0]["label"] = None
+
+        with self.assertLogs("connector_script", level="WARNING"):
+            rows = transform_items(raw)
+
+        self.assertEqual(count, len(rows))
+        self.assertEqual(NOT_AVAILABLE, rows[0]["amount"])
+        self.assertEqual(NOT_AVAILABLE_TEXT, rows[0]["label"])
+        self.assertEqual([], find_payload_problems({ITEMS_TABLE: rows}))
+
+
+class PayloadRulesTests(unittest.TestCase):
+    def test_detects_duplicate_and_missing_ids(self):
+        problems = find_payload_problems({"T": [{"id": "a"}, {"id": "a"}, {"id": ""}]})
+
+        self.assertIn("$.T: every row needs a non-empty id.", problems)
+        self.assertIn("$.T: duplicate id values; id is the primary key.", problems)
+
+    def test_detects_id_not_first(self):
+        problems = find_payload_problems({"T": [{"name": "x", "id": "a"}]})
+
+        self.assertEqual(["$.T[0]: the first key must be 'id'."], problems)
+
+    def test_detects_empty_table(self):
+        self.assertEqual(1, len(find_payload_problems({"T": []})))
+
+    def test_detects_booleans_and_top_level_nulls(self):
+        self.assertEqual(2, len(find_payload_problems({"Online": True, "Location": None})))
+
+    def test_detects_nan(self):
+        problems = find_payload_problems({"Temperature": float("nan")})
+
+        self.assertEqual(1, len(problems))
+        self.assertIn("not valid JSON", problems[0])
+
+    def test_detects_empty_payload(self):
+        self.assertEqual(1, len(find_payload_problems({})))
+
+    def test_detects_nested_objects(self):
+        self.assertEqual(1, len(find_payload_problems({"Details": {"Rack": 4}})))
+
+
+if __name__ == "__main__":
+    unittest.main()

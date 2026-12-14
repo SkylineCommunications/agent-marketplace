@@ -4,14 +4,19 @@ description: 'QAction (C#) development for DataMiner connectors: writing QAction
 argument-hint: 'Describe the QAction task: e.g. "parse JSON response into table", "write QAction for SNMP trap processing"'
 license: LicenseRef-Skyline-Agent-Marketplace
 metadata:
-  updated: 2026-10-23
-  version: 2.6
+  updated: 2026-12-03
+  version: 2.11
 ---
 
 ## Changelog
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 2.11 | 2026-12-03 | Added SA1513 guidance and clarified that `dotnet build` with analyzers enabled must pass after the final edit. |
+| 2.10 | 2026-12-01 | Added `--include-references false` to `dotnet sln add --solution-folder QActions` for `.NET 10+` SDK compatibility. |
+| 2.9 | 2026-12-01 | Consolidated QAction authoring workflow, Connector Map guard, private NuGet source handling, and pre-existing stub StyleCop checks into this skill for single-agent `dataminer-connector` ownership. |
+| 2.8 | 2026-11-30 | Documented `<QAction row="true">` registration and the C# row-context API (`RowKey()`, `NewRow()`, `OldRow()`; avoid deprecated `RowIndex()`), added the table write-column row action pattern (Pattern 6) and read-column same-table deadlock prevention per `Protocol.QActions.QAction-row`, and fixed the semicolon-separated `triggers`/`inputParameters` attribute description. |
+| 2.7 | 2026-11-20 | Clarified in `references/parsing-patterns.md` that OA Date (`options="date"` / `options="datetime"`) parameters require `<Decimals>8</Decimals>` in both `<Interprete>` and `<Display>` in `protocol.xml`. |
 | 2.6 | 2026-10-23 | Documented multi-file folder/namespace structure inside `QAction_1/` (and `QAction_N/`), enforced `using` inside `namespace` (`CS1529`/`SA1200`), and standardized `ProjectReference` + `dllImport="[ProtocolName].[ProtocolVersion].QAction.1.dll"` wiring. |
 | 2.5 | 2026-10-22 | Documented exact `QAction_Helper` `Parameter` all-lowercase constant rules, `<Type>dummy</Type>` exclusion from `Parameter`, and mandatory real helper generation before lookup. |
 | 2.4 | 2026-10-16 | Enforced strict .NET Framework 4.8 (`net48`) and C# 7.3 rules (forbidding C# 8/9+ syntax and `<LangVersion>` overrides) and added the hard zero-error compilation gate before returning code or opening a PR. |
@@ -32,11 +37,11 @@ metadata:
 
 Covers writing and modifying QActions — the C# code blocks in DataMiner connectors. Load `dataminer-connector-core` alongside for naming conventions and code style.
 
-> **Paired agent**: `dataminer-connector-qaction-writer` — owns workflow, NuGet steps, and the conditional helper decision. This skill owns SLProtocol API reference, code patterns, and examples. Keep shared concepts (table fill methods, logging patterns) in sync.
+> **Paired agent**: `dataminer-connector` — owns connector classification, Connector Maps, XML-before-C# ordering, conditional helper generation, and build/validator gates. This skill owns SLProtocol API reference, QAction project layout, code patterns, and C# quality gates.
 
 ## When to Load This Skill
 
-Load this skill (and invoke `dataminer-connector-qaction-writer`) whenever **any** of the following conditions apply:
+Load this skill whenever **any** of the following conditions apply:
 
 - You are writing or modifying a `QAction_*.cs` file or the `<QActions>` section of `protocol.xml`.
 - The build output contains **any warning or error** lines from `Sdk.targets`, a `QAction_*.csproj`, or `QAction_Helper.csproj` — regardless of project type (connector, TestPackage, Automation solution).
@@ -64,14 +69,14 @@ For deep-dive details on specific topics, load these references when needed:
 
 ## Hard Rules (Anti-Hallucination)
 
-Read the [QAction guard rails](references/dataminer-qaction.instructions.md) when
+Read the [QAction guard rails](references/dataminer-connector-qaction.instructions.md) when
 working on QAction code. The publisher includes this authoritative source as a skill reference
 and, for Copilot, a native rule. Automatic rule application depends on the client/version;
 always follow this skill even when no instruction is automatically attached.
 
 > **Target `.NET Framework 4.8` (`net48`) and `C# 7.3` ONLY.** DataMiner connector QActions run on .NET Framework 4.8 and compile with C# 7.3. NEVER use C# 8.0/9.0+ syntax (target-typed `new()`, file-scoped `namespace X;`, `record`, `init`, switch expressions, `is not null`, `using var`, `??=`, `string?`, index/range `^`/`..`) and NEVER set `<LangVersion>` above `7.3` in `.csproj` or `Directory.Build.props`.
 
-> **Hard Compilation Gate: ONLY fully compiling code (`dotnet build` with 0 errors) may ever be returned to the user or committed/pushed to a PR.** Always build the solution after editing QAction code and fix all compilation errors before completing the task.
+> **Hard Compilation Gate: ONLY fully compiling code (`dotnet build` with 0 errors) may ever be returned to the user or committed/pushed to a PR.** Always run `dotnet build` on the solution after the final edit, with analyzers enabled, and fix all compilation errors and StyleCop/analyzer warnings before completing the task.
 
 > **Do NOT invent or misclassify SLProtocol methods.** `FillArray`, `FillArrayNoDelete`, `FillArrayWithColumn`, `SetRow`, `AddRow`, `DeleteRow`, and `CheckTrigger` are built-in `SLProtocol` members. `GetColumns` and `SetColumns` require `Skyline.DataMiner.Utils.Protocol.Extension`. Generated `SLProtocolExt` is only for connector-specific typed properties/table wrappers.
 
@@ -172,9 +177,11 @@ public class QAction
 | `id` | Unique QAction ID |
 | `name` | Display name — must be **meaningful and contain a verb** |
 | `encoding` | Always `csharp` for modern connectors |
-| `triggers` | Comma-separated parameter IDs that trigger this QAction |
-| `inputParameters` | Parameters passed as input (comma-separated IDs) |
-| `dllImport` | External DLLs to import |
+| `triggers` | Semicolon-separated parameter IDs (or group IDs when `options="group"`) that trigger this QAction |
+| `row` | `true` or `false` ([`Protocol.QActions.QAction-row`](https://docs.dataminer.services/develop/schemadoc/Protocol/Protocol.QActions.QAction-row.html)). Set to `true` when the QAction executes on a table row change (triggered by a table write column PID, table read column PID in 9.5.1+, SNMP-polled table PID, or multithreaded timer group with `options="group"`), exposing `protocol.RowKey()`, `protocol.NewRow()`, and `protocol.OldRow()`. Omit on standalone/response/context-menu triggers and on QAction-filled table array PIDs |
+| `inputParameters` | Parameters passed as input snapshot at QAction start (semicolon-separated IDs) |
+| `options` | Semicolon-separated options (`precompile`, `queued`, `group`, `binary`, `debug`, `dllName=<value>`) |
+| `dllImport` | Semicolon-separated external DLLs to import (e.g. `[ProtocolName].[ProtocolVersion].QAction.1.dll`) |
 
 ### Stub / AfterStartup QAction
 
@@ -229,14 +236,13 @@ This warning does **not** indicate a defect in the connector code, QAction code,
 
 Warnings such as `NuGet.targets(198,5): warning : Your request could not be authenticated by the GitHub Packages service.` or `Project.csproj : warning Undefined: Your request could not be authenticated by the GitHub Packages service.` are **not** safe-to-ignore SDK fallback warnings and do **not** indicate a connector-code defect.
 
-Inspect the configured NuGet package source and the CI authentication token's GitHub Packages package-read permissions. Ensure the source URL is correct and that the token is available to the restore/build step with permission to read the required packages. Do **not** suppress these warnings with `<NoWarn>`; fix the package-source authentication instead.
+Inspect the configured NuGet package source and the CI authentication token's GitHub Packages package-read permissions. Ensure the source URL is correct and that the token is available to the restore/build step with permission to read the required packages. If `dotnet restore` fails locally with `401`/`403` or missing-package errors for a private Skyline package, check `dotnet nuget list source` and ask the user to configure/authenticate the GitHub Packages source before continuing — never skip the package or proceed with a broken build. Do **not** suppress these warnings with `<NoWarn>`.
 
 ### Registering a QAction in protocol.xml
 
-Every new QAction needs a matching `<QAction>` XML entry. In an orchestrated run, the assigned
-XML owner adds it; the QAction writer returns missing or changed registrations as requests to
-the orchestrator, never edits `protocol.xml`, and pauses affected work until XML and conditional
-helper gates have run again.
+> **Connector Map & XML-first ordering**: For any connector with `> 20` `<Param>` elements, build or consult the Connector Map (`dataminer-connector-agent/references/plan-templates.md`) before writing C# so PIDs and column indices never collide. Always author/update `protocol.xml` (`<QAction>`, triggers, actions) and run schema + conditional `QAction_Helper` refresh **before** writing C# that consumes those registrations or generated members. When running `dotnet build --warnaserror` after the final edit, inspect **all** `QAction_*/**/*.cs` files (including pre-existing scaffold stubs) for 4-space indentation and StyleCop/SecureCoding diagnostics (`SA1505`/`SA1508`/`SA1513`/`SA1028`/`SA1118`/`SLC_SC0004`/`SLC_SC0005`).
+
+Every new QAction needs a matching `<QAction>` XML entry in `protocol.xml`:
 
 ```xml
 <QAction id="N" name="VerbNoun" encoding="csharp" triggers="paramId">
@@ -249,7 +255,7 @@ And create the corresponding `QAction_N/` project in the solution:
 After creating the project files, add the project to the **`QActions` solution folder** (not the root):
 
 - **`.slnx`** (new format): add `<Project Path="QAction_N/QAction_N.csproj" />` inside the existing `<Folder Name="/QActions/">` element.
-- **`.sln`** (classic format): run `dotnet sln add --solution-folder QActions QAction_N/QAction_N.csproj`.
+- **`.sln`** (classic format): run `dotnet sln add --solution-folder QActions --include-references false QAction_N/QAction_N.csproj` (pass `--include-references false` so `.NET 10+` SDKs do not fail trying to re-add an already-registered `QAction_1` / `QAction_Helper` `ProjectReference` under a different solution folder).
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -303,6 +309,10 @@ The official connector template includes a `QAction_Helper` project and `Project
 | `protocol.GetRow(tablePid, primaryKey)` | `SLProtocol` | Get all cell values in a row as `object[]` |
 | `protocol.GetKeys(tablePid)` | `SLProtocol` | Get all primary keys as `string[]` |
 | `protocol.Exists(tablePid, primaryKey)` | `SLProtocol` | Check if row exists |
+| `protocol.RowKey()` | `SLProtocol` | Primary key of the triggering table row (requires `row="true"` on `<QAction>`; use instead of `RowIndex()`) |
+| `protocol.NewRow()` | `SLProtocol` | Per-cell detail arrays (`object[]`) for changed cells in a `row="true"` QAction (`null` for unchanged cells) |
+| `protocol.OldRow()` | `SLProtocol` | Previous per-cell detail arrays before the row update in a `row="true"` QAction |
+| `protocol.GetTriggerParameter()` | `SLProtocol` | Parameter ID (or group ID when `options="group"`) that triggered this QAction |
 | `protocol.GetColumns(tablePid, indexes)` | `Protocol.Extension` package | Read several table columns by 0-based index |
 | `protocol.SetColumns(data)` | `Protocol.Extension` package | Set several table columns in one call |
 | `protocol.Log(message, type, level)` | `SLProtocol` | Write to DataMiner logging |
@@ -324,6 +334,42 @@ These are common mistakes — these methods do NOT exist on `SLProtocol`:
 > To programmatically trigger a poll group from a QAction, define a `<Trigger>` in protocol.xml that starts the group, then call `protocol.CheckTrigger(triggerId)` from C#.
 
 > **Raw NotifyProtocol / NotifyDataMinerQueued calls**: For exact parameter shapes of specific numeric call types (127, 128, 193, 194, 220, 221, 321), load `dataminer-connector-qaction/references/raw-notify-calls.md`. Prefer wrapper methods when available.
+
+---
+
+## Row-Triggered QActions (`row="true"`)
+
+When a QAction executes in response to a change on a table row ([`Protocol.QActions.QAction-row`](https://docs.dataminer.services/develop/schemadoc/Protocol/Protocol.QActions.QAction-row.html)), its `<QAction>` registration in `protocol.xml` **MUST** include `row="true"`:
+
+```xml
+<QAction id="1054" name="Handle Device Action" encoding="csharp" triggers="1054" row="true" dllImport="[ProtocolName].[ProtocolVersion].QAction.1.dll" />
+```
+
+When registering any QAction triggered by a table column or calling [`protocol.RowKey()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.RowKey.html), [`protocol.NewRow()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.NewRow.html), or [`protocol.OldRow()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.OldRow.html), **always explicitly specify `row="true"`** on the `<QAction>` registration in `protocol.xml`. Without `row="true"`, `protocol.RowKey()` is empty at runtime.
+
+> **Do NOT use [`protocol.RowIndex()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.RowIndex.html)**: Although `protocol.RowIndex()` exists on `SLProtocol`, the official API documentation explicitly states: *"Note that this method should not be used. Using RowKey instead is highly recommended."* Always use `protocol.RowKey()` instead.
+
+### Valid Trigger Targets & Deadlock Prevention
+
+1. **Table write column parameter ID** (`triggers="<writeColumnPid>" row="true"`):
+   - Standard pattern when an operator or automation sets a cell or clicks a button in a table row (HTTP, serial, virtual, or SNMP).
+   - Read the target row key with `string rowKey = protocol.RowKey();` and the written value with `protocol.GetParameter(writeColumnPid)` (or `protocol.GetParameter(protocol.GetTriggerParameter())` when handling multiple write columns).
+2. **Table read column parameter ID** (`triggers="<readColumnPid>" row="true"`, DataMiner 9.5.1+ per [QAction execution](https://docs.dataminer.services/develop/devguide/Connector/LogicQActionsExecution.html)):
+   - Fires when a read column cell changes in a row.
+   - **CRITICAL DEADLOCK PROHIBITION**: If tables are filled via QActions and you trigger a `<QAction row="true">` on a **read column** parameter, the executed QAction **MUST NEVER** attempt to edit that **same table** (`FillArray`, `FillArrayWithColumn`, `SetRow`, `DeleteRow`, etc.). Because the table is locked during the QAction table fill, editing the same table from that read-column trigger will not work and causes a **deadlock**. Compute derived column values inside the QAction that fills the table before calling `FillArray`, or trigger on a write column parameter instead.
+   - **Multiple read-column triggers & `protocol.NewRow()` / `protocol.OldRow()`**:
+     - When multiple values change in a row (for example via `SetRow`), multiple triggers can go off (one per read column trigger defined), each receiving the updated values via [`protocol.NewRow()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.NewRow.html) (and previous values via [`protocol.OldRow()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.OldRow.html)).
+     - Note that `protocol.NewRow()` and `protocol.OldRow()` return an `object[]` of 7-element cell-detail arrays (`[value, timestamp, user, displayString, displayState, ms, TBD]`) for changed cells (`null` for unchanged cells) — **not** a method to create/insert a row (use `AddRow` / `SetRow` / `FillArray`) and **not** the flat row value array returned by `protocol.GetRow(tablePid, rowKey)`.
+     - **`protocol.NewRow()` separate-run exceptions**: Per `Protocol.QActions.QAction-row`, there are two exceptions where `protocol.NewRow()` will not have the up-to-date data in the initial run and will instead be triggered in a separate run of the QAction:
+       1. Default values (for merge results).
+       2. Deleted rows on a state column.
+3. **SNMP-polled table parameter ID** (`triggers="<snmpTablePid>" row="true"`):
+   - Valid only for SNMP-polled tables (fires per row during SNMP polling; do not adjust `displayColumn` directly in a `row="true"` QAction as complete table retrieval overwrites it — use `<NamingFormat>`). Never set `row="true"` on a QAction-filled (HTTP/serial/virtual) table array PID.
+4. **Multithreaded timer group ID** (`options="group" triggers="<groupId>" row="true"`, per [Multithreaded timers](https://docs.dataminer.services/develop/devguide/Connector/AdvancedMultithreadedTimers.html)):
+   - QActions referenced through the timer's `qactionBefore:<id>` or `qactionAfter:<id>` options are not triggered via `triggers`; the timer executes them per row.
+   - Executes per row for a multithreaded timer group ([`protocol.RowKey()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.RowKey.html), [`protocol.RowRTT()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.RowRTT.html), [`protocol.RowPingTimestamp()`](https://docs.dataminer.services/develop/api/types/Skyline.DataMiner.Scripting.SLProtocol.RowPingTimestamp.html)).
+5. **When NOT to set `row="true"`**:
+   - Never set `row="true"` on QActions triggered by standalone parameters (HTTP response body/status parameters, `afterStartup` dummy parameters, standalone write parameters, or `<TableName>_ContextMenu` write parameters, which are standalone `<Type>write</Type>` parameters outside `<ArrayOptions>`).
 
 ---
 
@@ -712,7 +758,7 @@ Coverage targets:
 - Table-fill logic: correct row count, correct column values, empty-list edge case.
 - `Run` method: tested via `SLProtocolMock` to verify parameter reads and table writes.
 
-Load `dataminer-unit-testing` for full testing patterns, `SLProtocolMock` usage, and `IAsserter` fluent assertions.
+Load `dataminer-connector-unit-testing` for full testing patterns, `SLProtocolMock` usage, and `IAsserter` fluent assertions.
 
 ### RTDisplay
 
@@ -856,5 +902,6 @@ Rate calculations convert incrementing counters into per-second rates. Use `Skyl
 | `new CultureInfo("en-US")` for number parsing | Use `CultureInfo.InvariantCulture` |
 | Writing manual rate/delta calculations | Use `Skyline.DataMiner.Utils.Rates.Common` for custom/non-SNMP counters or `Skyline.DataMiner.Utils.Rates.Protocol` for SNMP counters |
 | Blank line immediately after `{` (SA1505) or before `}` (SA1508) | **NEVER** add blank lines inside brace blocks, including empty `try` bodies. For stub/not-yet-implemented bodies use `// TODO: Implement.` as the sole placeholder line. See the **Stub / AfterStartup QAction** example above. |
+| Closing brace followed immediately by another statement (SA1513) | Add a blank line after a closing brace `}` when it is followed by another statement. |
 | Trailing whitespace (SA1028) | **NEVER** leave trailing whitespace (spaces or tabs after the last visible character on any line). Ensure every line ends cleanly at the last code/comment character. |
 | Calling methods on the wrong API surface | Call built-in table APIs on `SLProtocol`; when using generated properties/table wrappers, change the entry point parameter directly to `SLProtocolExt` (no casting); add/import `Skyline.DataMiner.Utils.Protocol.Extension` for `GetColumns`/`SetColumns`. |

@@ -24,7 +24,7 @@ Agent procedure:
 
 The default same-solution inclusion only covers **SDK-style** DataMiner projects (`<Project Sdk="Skyline.DataMiner.Sdk">`). A **classic / legacy connector solution** — a repo whose root is a `protocol.xml` with `QAction_*.csproj` projects (the DIS layout) — is **not** picked up by the Test Package build. If the connector under test lives in such a solution, its element will not exist on the QAOps DataMiner and every test that creates/reads it fails.
 
-Harvest the connector into a `.dmprotocol` yourself and add it as package content. Full tool detail (install, CLI, MSBuild wiring, the trailing-backslash `--output` gotcha, verification) is in **`dataminer-dmprotocol-packaging`**. The Test-Package-specific wiring:
+Harvest the connector into a `.dmprotocol` yourself and add it as package content. Full tool detail (install, CLI, MSBuild wiring, the trailing-backslash `--output` gotcha, verification) is in **`dataminer-connector-dmprotocol-packaging`**. The Test-Package-specific wiring:
 
 > **Never place raw `.dmprotocol` files anywhere under `TestPackageContent/Dependencies`, including nested folders.** QAOps recursively uploads deployable files from `Dependencies` through the app-package installer. A classic `.dmprotocol` has no `AppInfo.xml`, so dependency installation fails before `1.TestPackageSetup.ps1` can run. Keep the connector under `TestPackagePipeline/connector.generated/` and explicitly deploy it from the setup script. Moving the file without updating the build output and setup-script lookup is not sufficient.
 
@@ -179,7 +179,7 @@ Expected exceptions include `DataMinerException`, `ArtifactDownloadException`, `
 
 ## Fallback Web Calls
 
-Use direct web calls only when `Skyline.DataMiner.Core.ArtifactDownloader` cannot be used or when low-level API control is required. Authenticate to DataMiner first and use the returned `connection` value. For authentication flow details, load `dataminer-api`.
+Use direct web calls only when `Skyline.DataMiner.Core.ArtifactDownloader` cannot be used or when low-level API control is required. Authenticate to DataMiner first and use the returned `connection` value. For authentication flow details, load `dataminer-apps-api-legacy`.
 
 ### Export a Low-Code App
 

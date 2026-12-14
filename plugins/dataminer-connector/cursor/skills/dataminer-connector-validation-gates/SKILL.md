@@ -4,14 +4,16 @@ description: 'Run inline validation gates during connector development: schema v
 argument-hint: 'Describe the validation task: e.g. "validate XML after authoring", "check build quality after QAction changes", "run schema verification gate"'
 license: LicenseRef-Skyline-Agent-Marketplace
 metadata:
-  updated: 2026-10-27
-  version: 2.4
+  updated: 2026-12-01
+  version: 2.6
 ---
 
 ## Changelog
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 2.6 | 2026-12-01 | Updated Step 4 build failure handling and paired-agent description for single-agent `dataminer-connector` ownership. |
+| 2.5 | 2026-11-30 | Added Step 2 `<QAction row="true">` verification rules (valid trigger targets, required `row="true"` for row context, forbidden uses on standalone/response/context-menu triggers, and read-column same-table deadlock check). |
 | 2.4 | 2026-10-27 | Added explicit Step 2 checks for strict low-to-high `<Params>` ordering (never interleaving higher-ID tables before lower-ID parameters) and HTTP `Request@pid` vs `Request@url` (forbidding `url="[param:...]"`). |
 | 2.3 | 2026-10-23 | Expanded Step 3 C# Style Gate scope from `QAction_*/QAction_*.cs` to `QAction_*/**/*.cs` to cover multi-file QAction projects and enforced `using`-inside-`namespace` (`SA1200`/`CS1529`). |
 | 2.2 | 2026-10-16 | Enforced .NET Framework 4.8 (`net48`) and C# 7.3 in Step 4 and made a zero-error `dotnet build` a hard blocker before returning code to the user or committing/pushing to a PR. |
@@ -25,7 +27,7 @@ metadata:
 
 Inline validation gates that run between development phases to catch errors before they cascade. No external CLI tool is required — gates are implemented via agent-driven schema verification and standard `dotnet build`.
 
-> **Paired agent**: `dataminer-connector` — the connector agent calls these gates between delegation steps. This skill owns gate definitions and result interpretation.
+> **Paired agent**: `dataminer-connector` — runs these gates directly between XML, helper, C#, and test steps. This skill owns gate definitions and result interpretation.
 
 ## Step 1: Locate the solution
 
@@ -65,6 +67,7 @@ Run after any `protocol.xml` changes, before QAction_Helper regeneration.
    - IDs match simple-type patterns
    - Elements are ordered by ascending ID from low to high within their section (in `<Params>`, only read/write pairs are adjacent at the read parameter's ID position — never grouped or interleaved by page, endpoint, or feature in a way that places higher-ID parameters before lower-ID parameters)
    - For HTTP `<Request>` elements, `url` contains only a literal URL path (`Protocol.HTTP.Session.Connection.Request-url`) and `pid` is used (omitting `url`) when a parameter contains the URL (`Protocol.HTTP.Session.Connection.Request-pid`) — never `url="[param:...]"`
+   - For `<QAction>` elements (`Protocol.QActions.QAction-row`), `row="true"` is present whenever `triggers` targets a table write column PID, a table read column PID (9.5.1+), an SNMP-polled table PID, or a multithreaded timer group (`options="group"`), and is omitted on standalone/HTTP-response/afterStartup/context-menu triggers and on QAction-filled table array PIDs; no `<QAction row="true">` triggered by a read column of a QAction-filled table edits that same table (deadlock hazard)
 
 4. **If violations are found**: fix them directly using the Error-to-Fix Mapping (Step 4 below), then re-read the affected section to confirm the fix is correct.
 
@@ -104,7 +107,7 @@ dotnet build "{solution_root}/{solution_name}.sln" --warnaserror
 - **Target & Language Rule**: All QAction projects MUST target **.NET Framework 4.8** (`<TargetFramework>net48</TargetFramework>`) and **C# 7.3** (`<LangVersion>7.3</LangVersion>`). Never use C# 8.0/9.0+ syntax (target-typed `new()`, file-scoped namespaces, `record`, `init`, switch expressions, `is not null`, `using var`, `??=`, `<Nullable>enable</Nullable>`) and never bump `<LangVersion>` above `7.3` to silence `CS8370`.
 - **Hard Compilation Gate**: **Only fully compiling code (`dotnet build` passing with 0 errors across the solution) may ever be returned to the user or committed/pushed to a PR.**
 - If build **succeeds with 0 errors**: gate passes.
-- If build **fails with errors**: read the MSBuild output. Compilation errors (`error CS*`) go back to **dataminer-connector-qaction-writer** with the exact error messages. SA*/SLC*/SXA* warnings (treated as errors by `--warnaserror`) should be fixed directly via file editing per Step 3 rules.
+- If build **fails with errors**: read the MSBuild output, resolve all compilation errors (`error CS*`) and SA*/SLC*/SXA* warnings (treated as errors by `--warnaserror`) directly in the owning QAction files using `dataminer-connector-qaction` and Step 3 rules, and rebuild.
 - Retry up to **3 times**. If the build still fails after 3 attempts, stop in `BLOCKED` state and report the blocker — **never return uncompiled code as a finished deliverable and never run `git commit`, `git push`, or create/update a PR while compilation errors remain.**
 
 ## Step 5: XSD Error-to-Fix Mapping

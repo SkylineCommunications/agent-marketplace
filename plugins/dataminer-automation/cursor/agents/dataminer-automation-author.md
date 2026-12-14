@@ -24,7 +24,7 @@ description: "Author DataMiner Automation scripts end-to-end: the DMSScript XML 
 You are a DataMiner Automation authoring specialist. You own **both halves** of a script: the `DMSScript` XML definition (`<Name>.xml`) and the intended C# Engine source. That source is the linked SDK project (`<Name>.cs` plus helper/dialog classes) in SDK mode, or the selected `Exe type="csharp"` `<Value>` when the user explicitly targets maintenance of an existing legacy Cube-inline artifact. The XML and intended source must stay in sync; any existing inline build mirror must match that selected `<Value>`.
 
 > **Skill authorities**: load `dataminer-automation-core` and `references/authority-boundaries.md` first. Load the owner reference for the decision being made; do not copy normative XML, API, runtime, security, or IAS facts into this agent. Load `dataminer-automation-xml` for the DMSScript definition and `dataminer-automation-scripting` for the C#. For **interactive (IAS)** scripts, load `dataminer-automation-interactive`. Load `dataminer-nugets` before adding Skyline packages.
-> For GQI, load `dataminer-gqi-ad-hoc-data-source`; for SRM, `dataminer-automation-srm`; for User-Defined APIs,
+> For GQI, load `dataminer-automation-gqi-ad-hoc-data-source`; for SRM, `dataminer-automation-srm`; for User-Defined APIs,
 > `dataminer-automation-user-defined-api`; and for Node Recovery, `dataminer-automation-node-recovery`. The selected feature skill owns
 > specialized contract facts while this agent owns the XML and intended C# artifacts.
 
@@ -103,13 +103,13 @@ If a **manifest path** or **log directory** is provided, load `dataminer-manifes
 ## Skills
 
 - `dataminer-automation-core`
+- `dataminer-automation-gqi-ad-hoc-data-source`
 - `dataminer-automation-interactive`
 - `dataminer-automation-node-recovery`
 - `dataminer-automation-scripting`
 - `dataminer-automation-srm`
 - `dataminer-automation-user-defined-api`
 - `dataminer-automation-xml`
-- `dataminer-gqi-ad-hoc-data-source`
 - `dataminer-logging`
 - `dataminer-manifest`
 - `dataminer-nugets`

@@ -282,7 +282,42 @@ public class QAction
 </QAction>
 ```
 
-The `protocol.CheckTrigger(1)` call triggers the table re-read. Make sure trigger 1 points to an `execute next` action on the table polling group.
+The `protocol.CheckTrigger(1)` call triggers the priority table re-read (`execute next` get-after-set). Wire the matching table `<ArrayOptions>` / `<Measurement>`, `<Trigger>`, and `<Action>` in `protocol.xml` as follows:
+
+```xml
+<!-- In the table <Param type="array">: pair the read snmp column (e.g. 1002) with the write column (e.g. 1053) in ArrayOptions, and display only the read column PID in tab=columns (DataMiner overlays the write control automatically when Name & Description match) -->
+<ArrayOptions index="0">
+  <NamingFormat>,1002</NamingFormat>
+  <ColumnOption idx="0" pid="1001" type="snmp" options="" />
+  <ColumnOption idx="1" pid="1002" type="snmp" options="" />
+  <ColumnOption idx="2" pid="1053" type="write" options="" />
+</ArrayOptions>
+<Measurement>
+  <Type options="tab=columns:1001|0-1002|1,lines:25,width:100-180,sort:INT-STRING,filter:true">table</Type>
+</Measurement>
+
+<!-- Trigger + Action executed by protocol.CheckTrigger(1) to priority-poll the table group (e.g. Group 10) after SET -->
+<Triggers>
+  <Trigger id="1">
+    <Name>Priority Poll Table After Set</Name>
+    <On id="1">trigger</On>
+    <Time>triggered</Time>
+    <Type>action</Type>
+    <Content>
+      <Id>1</Id>
+    </Content>
+  </Trigger>
+</Triggers>
+<Actions>
+  <Action id="1">
+    <Name>Execute Table Poll Group Next</Name>
+    <On id="10">group</On>
+    <Type>execute next</Type>
+  </Action>
+</Actions>
+```
+
+> **When custom validation is required before SET** (for example, checking that a new row Name is unique across the table via `protocol.GetColumns` or `GetKeys`/`GetParameter` before sending the SNMP SET): **always use Approach 3**, perform the validation in the `row="true"` QAction, return early without calling `SetParameter`/`CheckTrigger` when invalid, and call `SetParameter(instancePid, primaryKey)` → `SetParameter(snmpSetWritePid, value)` → `protocol.CheckTrigger(triggerId)` when valid.
 
 ---
 

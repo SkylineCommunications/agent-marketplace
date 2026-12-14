@@ -1,0 +1,8 @@
+{
+  "Name": "Resource Overview",
+  "Description": "Overview of all resources and their current status.",
+  "Color": "#2563EB",
+  "Icon": "dashboard",
+  "DefaultDocument": "index.html",
+  "Sections": ["Operations"]
+}

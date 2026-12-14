@@ -142,6 +142,8 @@ The child table must contain a column holding the parent table's primary key val
 - **Every FK column must have a corresponding `<Relation>`** — a `foreignkey` option without a matching relation path triggers validator finding 2.38.4 (`ForeignKeyMissingRelation`).
 - **Every adjacent pair in a relation path must have an FK column** — a relation path without a matching `foreignkey` column triggers validator finding 13.2.5.
 - Use **`numeric text`** for `<Interprete><RawType>` on FK columns — string-type keys may cause lookup problems at runtime.
+- **Populate composite FKs all-or-nothing in QActions** — when building a composite FK (such as `"{streamFk}.{serviceId}"`), return `String.Empty` whenever any component is unresolved, whitespace, or a protocol exception sentinel (such as `-9999` / `N/A`). Never write partial or malformed keys like `".1"` or `"100.4.-9999"`, and ensure delayed FK backfill logic also repairs or clears any previously stored malformed values.
+- **Be careful referencing parent-table columns in child `<NamingFormat>`** — cross-table PIDs in `<NamingFormat>` resolve through the child's FK column (`;foreignkey=<parentTablePid>`). When the FK is empty, delayed, or targets a parent table covering only a subset of items, missing parent matches render empty strings while surrounding `<NamingFormat>` literal separators (` / `, `:`) still render verbatim. Keep local label columns in `<NamingFormat>` when parent rows are not guaranteed for every child row, and never append optional FK segments with hardcoded separators (see `dataminer-connector-xml-authoring/references/table-naming.md` → "NamingFormat Runtime Evaluation: Literals, Foreign Keys, and Optional Segments").
 
 ---
 

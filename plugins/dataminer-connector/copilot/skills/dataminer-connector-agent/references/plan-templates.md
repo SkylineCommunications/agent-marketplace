@@ -18,11 +18,9 @@ These decisions apply to every connector plan:
    For an existing connector, preserve the values in `protocol.xml` unless the user explicitly changes them.
 3. **QAction helper generation is conditional.** Do not introduce or require a generated QAction helper as a universal completion gate. If the existing or planned solution consumes generated helper members (including NEW connectors whose QActions will reference `Parameter.*` or `SLProtocolExt`) and an XML change affects them, generate/refresh the helper via `dataminer-connector-qaction-helper` (`qaction-helper-generation` or the official `Skyline.DataMiner.Files.QActionHelper` fallback); never manually hand-synthesize `QAction_Helper.cs`. Otherwise skip helper generation.
 4. **Simulation routing is unchanged.** When simulation is explicitly requested, retain the existing TOON simulation route and contract. This plan does not broaden, replace, or automatically invoke it.
-5. **Artifact ownership is explicit.** Assign XML to `dataminer-connector-xml-author`, or explicitly select initial inline ownership before any worker starts. QAction C# and projects belong to `dataminer-connector-qaction-writer`, tests to `dataminer-connector-test-writer`. QAction/trigger/action XML registrations remain with the XML owner, never the C# writer. A late XML request pauses C# work until the XML, conditional-helper, and affected build/validator gates run again.
-6. **Sequencing is orchestrator-owned.** Specialists return results and do not start sideways handoffs. Each gate has at most three attempts; after the third failure the plan stops with a blocker and evidence.
-7. **No concurrent XML takeover.** Poll counts and elapsed time do not transfer ownership.
-   Wait or cancel and confirm termination before rereading and assigning another writer.
-   If termination cannot be confirmed, report `BLOCKED`.
+5. **Single-owner execution & exact backticked skill IDs.** `DataMiner Connector` (`dataminer-connector`) owns every changed file directly (`protocol.xml`, conditional `QAction_Helper` via official generator, QAction C# and `.csproj` files, unit tests, help docs, simulations, and packaging). Every plan — including Lightweight Mode — MUST explicitly name `DataMiner Connector` as sole writer and cite **only the active route's owning skill IDs in backticks** (for example, `` `dataminer-connector-xml-authoring` `` and `` `dataminer-connector-validation` `` on XML-only or classic connector tasks, plus `` `dataminer-connector-qaction-helper` `` / `` `dataminer-connector-qaction` `` / `` `dataminer-connector-unit-testing` `` when applicable; or `` `dataminer-connector-script-solution` `` on `SCRIPTED` — **never** generic paraphrases like *"the XML-authoring authority"* and **never** unrelated route skills). Always complete `protocol.xml` registrations (`<QAction>`, triggers, actions) and schema/conditional-helper gates before C# edits that consume them. If C# work uncovers a missing XML registration, pause C# edits, update `protocol.xml` first, re-run schema and conditional-helper gates, update the Connector Map, and then resume C#.
+6. **Bounded gate retries.** Each build, schema, test, or validator gate has at most three attempts; after the third failure, stop in `BLOCKED` state with the exact diagnostic evidence.
+7. **Single-writer discipline.** Never run concurrent edits against `protocol.xml` or generated helpers.
 8. **Read-only routes terminate with findings.** REVIEW/INVESTIGATION bypass implementation
    and repair gates. Apply `dataminer-manifest/references/read-only-assessment.md` to diagnostic
    execution and optional coordination; repairs need a separate approved transition.
@@ -83,7 +81,7 @@ Build this map by reading `protocol.xml` completely before proposing any changes
 - **Timers**: [ID, interval, which groups]
 - **Triggers**: [ID, on what, condition]
 - **Actions**: [ID, type]
-- **QActions**: [ID, trigger PID, options/dllImport, project & .cs file/folder structure (including QAction_1 shared folders/namespaces/files)]
+- **QActions**: [ID, trigger PID, options/row/dllImport, project & .cs file/folder structure (including QAction_1 shared folders/namespaces/files)]
 - **Pages**: [name, parameters displayed]
 - **Next Available IDs**:
   - Parameter: [next standalone], [next table PID]
@@ -92,12 +90,12 @@ Build this map by reading `protocol.xml` completely before proposing any changes
   - Trigger: [X]
   - Action: [X]
   - QAction: [X]
-- **Artifact Ownership**:
-  - `protocol.xml`: `dataminer-connector-xml-author`
-  - QAction C# / project files: `dataminer-connector-qaction-writer`
-  - Unit tests: `dataminer-connector-test-writer`
-  - Validator output: `dataminer-connector-validator` (read-only)
-  - Package/release/deployment/migration artifacts: orchestrator + selected official SDK/packager/deployment skill
+- **Skill Authorities & Execution Ownership** (`dataminer-connector` single owner):
+  - `protocol.xml`: `dataminer-connector-xml-authoring` + `dataminer-connector-protocol-xml`
+  - QAction C# / project files: `dataminer-connector-qaction` + `dataminer-nugets`
+  - Unit tests: `dataminer-connector-unit-testing`
+  - Validation gate: `dataminer-connector-validation` + `dataminer-connector-validation-gates`
+  - Package/release/deployment/migration artifacts: `dataminer-sdk` / `dataminer-connector-dmprotocol-packaging` / `dataminer-qaops`
 ```
 
 ---
@@ -180,7 +178,7 @@ Build this map by reading `protocol.xml` completely before proposing any changes
 
 > **Universal Tiered Polling, Time Measurement, and Monitoring Rules (All Connection Types):**
 > - **Tiered Polling**: Partition polling into at least two tiers. Fast timer (10s–60s) for dynamic telemetry and active tables; slow timer (10m–1h, `initial="true"`) for static, asset, or slow-changing data (system description, vendor, model, serial, version, static phase/port counts, license limits). Never poll static data rapidly.
-> - **Time & Duration Formatting**: Any duration, uptime, remaining run time, or timeout parameter in seconds MUST be planned with `<Type options="time">number</Type>` for automatic `hh:mm:ss` display in the UI.
+> - **Time, Duration & DateTime Formatting**: Any duration, uptime, remaining run time, or timeout parameter in seconds MUST be planned with `<Type options="time">number</Type>` for automatic `hh:mm:ss` display in the UI. Any date or datetime parameter (`options="date"`, `options="datetime"`, or `options="datetime:minute"`) MUST be planned with `<Decimals>8</Decimals>` in both `<Interprete>` and `<Display>` to avoid OLE Automation date rounding errors, and must omit `<Display><Units>`.
 > - **Operational Health Monitoring (Mandatory for Valid Parameters)**: Every valid operational telemetry parameter (voltages, currents, power, frequencies, battery capacities/charge/runtimes, temperatures, operational status enums, link states, error rates) MUST be planned with `<Alarm><Monitored>true</Monitored>` and standard default thresholds (or justified 2.5.1 suppression). Non-alarmable parameters (write params, dummy params, table array params, index PKs, display keys, RTDisplay=false intermediates, static asset information, volatile tables) must omit `<Alarm>` or have `<Monitored>false</Monitored>`.
 > - **Discrete Values for Pre-Known States/Values**: Any parameter representing pre-known values (enumerations, operational states, modes, statuses, boolean conditions) MUST be planned as a discrete parameter (`<Type>discreet</Type>`, or `togglebutton` for 2-state booleans). The backend/stored value MUST be numeric (`<Interprete><Type>double</Type>`) so DataMiner can alarm and trend it; `<Discreet><Display>` provides the human-readable text seen by end users. Never use raw string parameters for pre-known enumerations or states.
 
@@ -189,9 +187,10 @@ Build this map by reading `protocol.xml` completely before proposing any changes
 |------------|-----|-----------|-----------|-------------|
 
 #### QActions (if needed)
-| ID | Trigger PID | Options / dllImport | Purpose | Project / File Structure |
-|----|-------------|---------------------|---------|--------------------------|
+| ID | Trigger PID | Options / row / dllImport | Purpose | Project / File Structure |
+|----|-------------|---------------------------|---------|--------------------------|
 
+> **`<QAction row="true">` planning rule (`Protocol.QActions.QAction-row`)**: Include `row="true"` in the `Options / row / dllImport` column whenever a QAction triggers on a table **write column** PID (e.g. a per-row button or editable cell), a table **read column** PID (9.5.1+), an **SNMP-polled table** PID, or a **multithreaded timer group** (`options="group"`), so `protocol.RowKey()` and row context are available at runtime. Never plan `row="true"` on QActions triggered by standalone parameters (HTTP response body/status parameters, `afterStartup` dummy parameters, standalone write parameters, or `<TableName>_ContextMenu` write parameters) or on QAction-filled table array PIDs. **Deadlock rule**: Never plan a `<QAction row="true">` triggered by a **read column** of a QAction-filled table that edits that **same table** (`FillArray`, `FillArrayWithColumn`, `SetRow`, `DeleteRow`), because the table lock is held during the fill and causes a **deadlock**.
 > **Multi-file `QAction_1` (`precompile`) planning rule**: Code in `QAction_1` does **not** have to live in a single giant `QAction_1/QAction_1.cs` file. Whenever code is shared across multiple QActions or a connector has non-trivial C# domain models/DTOs, parsers, table builders, or helpers, plan `QAction_1` (`options="precompile"`, no `triggers`) with a clean folder, namespace, and class-per-file layout inside the `QAction_1/` project (e.g., `QAction_1/Models/<Model>.cs`, `QAction_1/Parsers/<Parser>.cs`, `QAction_1/Helpers/<Helper>.cs`), and keep triggered QActions (`QAction_N/QAction_N.cs`) as thin entry points with `dllImport="[ProtocolName].[ProtocolVersion].QAction.1.dll"` in `protocol.xml` and `<ProjectReference Include="..\QAction_1\QAction_1.csproj" />` in `QAction_N.csproj`.
 
 #### NuGet Packages
@@ -224,14 +223,14 @@ For SNMP connectors, include the `SNMP Table OID` column. For non-SNMP connector
 1. XML changes (load `dataminer-connector-xml-authoring`)
 2. If the existing or planned solution consumes generated QAction helper members and the XML change affects them, generate/refresh the helper via `dataminer-connector-qaction-helper` (never hand-synthesize `QAction_Helper.cs`); otherwise record "not required"
 3. QAction C# code (load `dataminer-connector-qaction`)
-4. Unit tests (load `dataminer-unit-testing`)
+4. Unit tests (load `dataminer-connector-unit-testing`)
 5. Validate (load `dataminer-connector-validation`)
 
 ### Route and Completion Controls
 
-- Record the owner for every changed path and the gate that must pass before the next handoff.
-- Do not allow a specialist to invoke another specialist directly; return the result to the orchestrator.
-- Retry a failed gate no more than three times with the exact finding attached to the owning specialist.
+- Record the skill authority and verification gate for every changed path (`dataminer-connector` executes all steps directly as sole writer).
+- Complete each step's gate before advancing to the next step (XML → schema/conditional-helper → C# → strict build → tests → official validator).
+- Retry a failed gate no more than three times against the concrete finding; stop and report `BLOCKED` after the third failure.
 - Add the task-class final gate: build/validator for implementation, exact test run for testing, official package verification for packaging, compare/release evidence for release, immutable artifact/rollback evidence for deployment, and source/target compatibility plus rollback evidence for migration.
 
 ### Simulation
@@ -249,8 +248,10 @@ For SNMP connectors, include the `SNMP Table OID` column. For non-SNMP connector
 ```
 ## Fix Plan
 
+### Classification: BUGFIX
 ### Symptoms: [what's broken]
 ### Root Cause: [analysis from Connector Map + code reading]
+### Prior-Change & Regression Check: [originating version/TaskId from <VersionHistory> and git history for touched lines; confirm no silent regression of prior features, especially Display Keys on <Monitored>true</Monitored> tables]
 ### Target Compatibility: [minimum/maximum DataMiner, schema, Dev Pack, validator]
 
 ### Version & Version History
@@ -283,6 +284,7 @@ For SNMP connectors, include the `SNMP Table OID` column. For non-SNMP connector
 ```
 ## Investigation Plan
 
+### Classification: INVESTIGATION
 ### Symptoms: [what the user reported]
 ### Hypothesis: [initial theory based on Connector Map analysis]
 ### Diagnostic Steps:
@@ -301,6 +303,7 @@ Investigation plans do NOT include implementation — only diagnosis. Changes re
 ```
 ## Review Plan
 
+### Classification: REVIEW
 ### Scope: [full connector / specific area]
 ### Review profile: normal | first-release
 ### Connector lifecycle: [draft / shipped maintenance / first Catalog release / other]
@@ -342,14 +345,14 @@ Investigation plans do NOT include implementation — only diagnosis. Changes re
 - [ ] Report checklist/technical contradictions as `CONFLICT` and do not recommend invalid or unsafe fixes.
 - [ ] Produce separate `AI code review` and `Release readiness` verdicts.
 
-### Evidence and handoff
-- [ ] Required evidence requests and owners are listed before reviewer delegation.
-- [ ] The reviewer handoff includes this complete Review Plan, not only a generic review sentence.
-- [ ] Existing XML/QAction fixer handoffs remain read-only suggestions (`send: false`).
+### Evidence and read-only boundary
+- [ ] Required evidence requests and owners are listed in the Review Plan.
+- [ ] Execution follows `dataminer-connector-validator-prevention/references/review-workflow.md` in read-only mode.
+- [ ] Any XML/QAction remediation recommendations remain read-only suggestions requiring separate user approval.
 ```
 
 ---
 
 ## Lightweight Mode
 
-For trivial single-element tasks (e.g., "rename this parameter"), a brief 3-line plan is sufficient. Full tables are not needed for simple changes. Use judgment.
+For trivial single-element tasks (e.g., "rename this parameter"), a brief plan is sufficient instead of full tables, **provided** it still starts with `### Classification: <TYPE>`, names `DataMiner Connector` as sole writer alongside the exact backticked active-route skill IDs (e.g. `` `dataminer-connector-xml-authoring` `` and `` `dataminer-connector-validation` ``), and ends with an explicit approval prompt.

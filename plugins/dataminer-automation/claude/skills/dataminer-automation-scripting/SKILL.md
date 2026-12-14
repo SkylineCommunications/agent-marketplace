@@ -23,7 +23,7 @@ You are guided here for the **C# half** of a DataMiner Automation script — the
 > **Skill authorities**: load `dataminer-automation-core` first. For target versions and compatibility, use `dataminer-automation-core/references/version-compatibility.md`; for invocation, inputs/outputs, locks, table keys, and subscripts, use `dataminer-automation-core/references/invocation-and-entry-points.md`; for identity, permissions, credentials, and secret handling, use `dataminer-automation-core/references/security-permissions-credentials.md`; for the Engine API surface, use `dataminer-automation-core/references/engine-api-overview.md`. Load `dataminer-nugets` before selecting Skyline NuGet packages. For interactive UI, load `dataminer-automation-interactive`. For the XML half (script parameters, dummies, memory), load `dataminer-automation-xml`.
 
 This skill is for ordinary C# Automation logic only. Before applying the `Run(IEngine)` pattern, classify the
-contract. Route GQI to `dataminer-gqi-ad-hoc-data-source`, SRM roles/callbacks to `dataminer-automation-srm`,
+contract. Route GQI to `dataminer-automation-gqi-ad-hoc-data-source`, SRM roles/callbacks to `dataminer-automation-srm`,
 User-Defined APIs to `dataminer-automation-user-defined-api`, and Node Recovery callbacks to `dataminer-automation-node-recovery`.
 Those contracts may use C# and an Automation project, but their entry point, inputs, lifecycle, identity, and
 validation are host-defined. Do not add a dummy `Run` method merely to satisfy this skill.

@@ -7,7 +7,7 @@ Modeled after the SLC-AI-Playbook architect review prompt.
 
 ## How to Use
 
-After completing a connector development task, paste this prompt into a new message (or invoke the `dataminer-connector-reviewer` agent):
+After completing a connector development task, paste this prompt into a new message (or ask `dataminer-connector` to review the connector):
 
 ### Review profile selection
 
@@ -106,6 +106,7 @@ Do not claim PASS or READY when required runtime, human, administrative, vendor,
 - [ ] All valid operational health, status, and telemetry parameters (capacities, voltages, currents, power, frequencies, states, error rates) have `<Alarm><Monitored>true</Monitored>` with appropriate default thresholds (or justified `SuppressValidator 2.5.1`)
 - [ ] Parameters with pre-known values (enumerations, states, modes, statuses, boolean conditions) use discrete measurement (`<Type>discreet</Type>` or `togglebutton`) with a numeric backend (`<Interprete><Type>double</Type>`) so they can be alarmed and trended, with clear operator-facing labels in `<Discreet><Display>`
 - [ ] Time values and durations in seconds use `<Measurement><Type options="time">number</Type></Measurement>` for automatic `hh:mm:ss` display
+- [ ] Date and DateTime parameters (`options="date"`, `options="datetime"`, `options="datetime:minute"`) define `<Decimals>8</Decimals>` in both `<Interprete>` and `<Display>` to avoid OLE Automation date rounding errors, and omit `<Display><Units>`
 - [ ] `trending="true"` on numeric parameters that should be trended
 
 ---
@@ -119,6 +120,8 @@ Do not claim PASS or READY when required runtime, human, administrative, vendor,
 - [ ] `public class QAction` is at global scope in triggered QActions (`QAction_N/QAction_N.cs`) — never inside a namespace, and never declared in `QAction_1` (`precompile`)
 - [ ] Shared code across multiple QActions (and non-trivial models, parsers, and helpers) is placed in `QAction_1` (`options="precompile"`), organized into logical folders, namespaces, and separate `.cs` files (with `using` directives inside the `namespace` block) rather than a single giant `QAction_1.cs`, and consumed via `<ProjectReference Include="..\QAction_1\QAction_1.csproj" />` and `dllImport="[ProtocolName].[ProtocolVersion].QAction.1.dll"`
 - [ ] `FillArray`, `FillArrayNoDelete`, `FillArrayWithColumn`, `SetRow`, `AddRow`, and `DeleteRow` are called directly on `SLProtocol`
+- [ ] Every `<QAction>` triggered by a table column parameter (or SNMP-polled table PID / multithreaded timer group with `options="group"`) or calling `protocol.RowKey()`, `protocol.NewRow()`, or `protocol.OldRow()` has `row="true"` on the `<QAction>` element (`Protocol.QActions.QAction-row`), `protocol.RowKey()` is used instead of deprecated `protocol.RowIndex()`, and no standalone/HTTP-response/`_ContextMenu` trigger or QAction-filled table array PID uses `row="true"`
+- [ ] No `<QAction row="true">` triggered by a **read column** of a QAction-filled table attempts to edit that **same table** (`FillArray`, `FillArrayWithColumn`, `SetRow`, `DeleteRow`, etc.), which causes a **deadlock** because the table is locked during the fill
 - [ ] `GetColumns`/`SetColumns` are used only with the `Skyline.DataMiner.Utils.Protocol.Extension` package and namespace
 - [ ] When using generated helper properties/tables, QAction entry point uses `SLProtocolExt protocol` directly (no casting); helper-free QActions use `SLProtocol protocol`
 - [ ] No `GetParameter`/`SetParameter` calls inside loops — use bulk methods

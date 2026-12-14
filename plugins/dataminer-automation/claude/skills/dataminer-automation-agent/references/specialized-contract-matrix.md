@@ -9,7 +9,7 @@ the code contract that the script must implement.
 |---|---|---|---|
 | Normal Automation | `Run(IEngine)`, ordinary `DMSScript` XML, Scheduler/Correlation/Visio/Alarm Console execution | `dataminer-automation-core` | That every script has a typed callback or UI |
 | IAS | IAS Toolkit types, interactive automation configuration, operator UI | `dataminer-automation-interactive` | That `Run` can be replaced by an arbitrary UI entry point |
-| GQI ad hoc data source | `IGQIDataSource`, GQI source template, `DataMinerType=AdHocDataSource` | `dataminer-gqi-ad-hoc-data-source` | That it is a normal `Run(IEngine)` script or can reference `Skyline.DataMiner.Automation` |
+| GQI ad hoc data source | `IGQIDataSource`, GQI source template, `DataMinerType=AdHocDataSource` | `dataminer-automation-gqi-ad-hoc-data-source` | That it is a normal `Run(IEngine)` script or can reference `Skyline.DataMiner.Automation` |
 | SRM role/callback | SRM Dev Pack, SRM configuration, role-specific script template or callback | `dataminer-automation-srm` | A callback signature not present in the selected version-matched template/package |
 | User-Defined API | `OnApiTrigger`, `ApiTriggerInput`/`ApiTriggerOutput`, API definition | `dataminer-automation-user-defined-api` | That a route, token, or definition belongs in source control |
 | Node Recovery local | `OnNodeRecoveryLocalStateChange`, local state-change input/output | `dataminer-automation-node-recovery` | That one physical outage produces one callback |

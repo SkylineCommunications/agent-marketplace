@@ -119,6 +119,27 @@ A parameter change drives a QAction either directly (`triggers="<pid>"` on the `
 </Action>
 ```
 
+### Row-Triggered QAction (`row="true"` on `<QAction>`)
+
+Per [`Protocol.QActions.QAction-row`](https://docs.dataminer.services/develop/schemadoc/Protocol/Protocol.QActions.QAction-row.html), setting `row="true"` on `<QAction>` executes the QAction when a row of a table has changed and populates the row context (`protocol.RowKey()`, `protocol.NewRow()`, `protocol.OldRow()`, plus `protocol.RowRTT()` and `protocol.RowPingTimestamp()` for multithreaded timer groups; `protocol.RowIndex()` should not be used anymore — use `protocol.RowKey()` instead):
+
+```xml
+<!-- Table write column action (HTTP, serial, virtual, or QAction-handled SNMP cell write): -->
+<!-- Parameter 1054 is a write column in table 1000 (paired with read column 1004 or standalone write button column). -->
+<QAction id="1054" name="Handle Row Action" encoding="csharp" triggers="1054" row="true" dllImport="[ProtocolName].[ProtocolVersion].QAction.1.dll" />
+```
+
+**Rules for `row="true"` on `<QAction>`:**
+
+| Trigger target in `triggers="..."` | Use `row="true"`? | Reason / Constraint |
+|---|---|---|
+| Table **write column** PID (e.g. button/togglebutton/discreet/write column in `<ArrayOptions>`) | **YES (`row="true"`)** | Required so `protocol.RowKey()` identifies the modified row when the operator/automation writes to a cell. |
+| Table **read column** PID (DataMiner 9.5.1+) | **YES (`row="true"`)** | Fires when a read cell changes in a row. **DEADLOCK RULE**: If the table is filled by a QAction, the triggered QAction **MUST NOT** edit the **same table** (`FillArray`, `FillArrayWithColumn`, `SetRow`, `DeleteRow`) because the table is locked during the fill and will deadlock. |
+| **SNMP-polled table** array PID (`<Type>array</Type>`) | **YES (`row="true"`)** | Valid **only** for SNMP-polled tables (fires as each row is polled; do not modify `displayColumn` here as full table retrieval overwrites it — use `<NamingFormat>`). |
+| **Multithreaded timer group** ID (`options="group"`) | **YES (`row="true"`)** | Combines `options="group" row="true" triggers="<groupId>"` to run per row (`protocol.RowKey()`, `protocol.RowRTT()`, `protocol.RowPingTimestamp()`). |
+| **QAction-filled table** array PID (HTTP, serial, virtual) | **NO (omit `row`)** | `row="true"` on a table PID is only for SNMP-polled tables. |
+| **Standalone parameter** (HTTP response body/status, `afterStartup` dummy, standalone write param, `<TableName>_ContextMenu` write param) | **NO (omit `row`)** | Standalone parameters (including `<TableName>_ContextMenu`, which is a standalone `<Type>write</Type>` parameter outside `<ArrayOptions>`) have no table row context. |
+
 ## Timer Patterns
 
 ### After-Startup Timer (`loop`)

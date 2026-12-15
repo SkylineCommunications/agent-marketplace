@@ -1,0 +1,54 @@
+name: Tag Marketplace Release on Merge
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - provenance.json
+  workflow_dispatch:
+
+concurrency:
+  group: tag-marketplace-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  tag-release:
+    name: Create v<manifestVersion> tag & GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout marketplace
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Tag and publish GitHub Release if new version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="$(jq -r '.manifestVersion // empty' provenance.json)"
+          if [ -z "$VERSION" ]; then
+            echo "No manifestVersion in provenance.json; skipping."
+            exit 0
+          fi
+
+          TAG="v${VERSION}"
+          if ! git rev-parse "$TAG" >/dev/null 2>&1; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" -m "Release $TAG"
+            git push origin "$TAG"
+          else
+            echo "Git tag $TAG already exists."
+          fi
+
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "$TAG" --generate-notes
+          else
+            echo "GitHub Release $TAG already exists; nothing to do."
+          fi

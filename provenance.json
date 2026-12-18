@@ -1,10 +1,10 @@
 {
-  "manifestVersion": "0.5.0",
+  "manifestVersion": "0.6.0",
   "marketplace": "skyline-agent-marketplace",
-  "sourceRepository": "SkylineCommunications/.github-private",
-  "sourceCommitSha": "34b8388e4ea3fc487648c6fabab693c1dcfb5915",
-  "builtAtUtc": "2026-12-14T08:13:05.8892211+00:00",
-  "publisherToolVersion": "1.0.0.0",
+  "sourceRepository": "SkylineCommunications/Skyline-AI",
+  "sourceCommitSha": "bf97dca33ee2f7e5e736e9aad7a8cfbcded37f6b",
+  "builtAtUtc": "2026-12-18T13:45:51.006Z",
+  "publisherToolVersion": "1.2.0",
   "plugins": [
     {
       "id": "dataminer-apps",
@@ -147,6 +147,26 @@
         }
       ],
       "fingerprint": "597ea462de866ac6b8b8648e9894239a78c209063626cfb3a96d5944249222fb"
+    },
+    {
+      "id": "dataminer-intelligence",
+      "version": "0.1.0",
+      "path": "plugins/dataminer-intelligence",
+      "mode": null,
+      "sourceRepository": "SkylineCommunications/Skyline-AI",
+      "sourceCommitSha": "bf97dca33ee2f7e5e736e9aad7a8cfbcded37f6b",
+      "sourceRef": null,
+      "rootAgents": [
+        "dataminer-intelligence"
+      ],
+      "agents": [
+        "dataminer-intelligence"
+      ],
+      "skills": [
+        "dataminer-intelligence-core"
+      ],
+      "instructions": null,
+      "fingerprint": "0c578d81249d0c208e400eb49000459de21cff15918941c6b6c62ce5c7d30547"
     }
   ]
 }

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dataminer-intelligence",
+  "version": "0.1.0",
+  "description": "Author DataMiner Intelligence Agents, Skills, Script tools, AdHoc Data Source tools, and DOM tools.",
+  "homepage": "https://github.com/SkylineCommunications/agent-marketplace",
+  "repository": "https://github.com/SkylineCommunications/agent-marketplace",
+  "author": {
+    "name": "Skyline Communications",
+    "url": "https://github.com/SkylineCommunications"
+  },
+  "keywords": [
+    "dataminer",
+    "intelligence",
+    "agents",
+    "data-sources",
+    "dom"
+  ],
+  "license": "LicenseRef-Skyline-Agent-Marketplace"
+}

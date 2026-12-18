@@ -4,8 +4,7 @@
     "name": "Skyline Communications",
     "url": "https://github.com/SkylineCommunications"
   },
-  "description": "Skyline Communications' public marketplace for AI agents and reusable skills across supported AI development clients.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "plugins": [
     {
       "name": "dataminer-apps",
@@ -24,6 +23,13 @@
       "description": "Build, fix, test, investigate, review, document, and package Skyline DataMiner connectors with specialist skills.",
       "version": "0.2.1",
       "source": "./plugins/dataminer-connector/claude"
+    },
+    {
+      "name": "dataminer-intelligence",
+      "description": "Author DataMiner Intelligence Agents, Skills, Script tools, AdHoc Data Source tools, and DOM tools.",
+      "version": "0.1.0",
+      "source": "./plugins/dataminer-intelligence/claude"
     }
-  ]
+  ],
+  "description": "Skyline Communications' public marketplace for AI agents and reusable skills across supported AI development clients."
 }
